@@ -836,6 +836,38 @@ do
   timePageOk = timePageOk and not ns.TimeShown()
 end
 
+-- 11. one character, one slot: a realm-less "Name-" copy folds into "Name-Realm"; forgetting
+-- a character takes their time off the page but leaves what they gathered
+do
+  local db, P = FieldnotesDB, ns.Playtime
+  local store = P.Store()
+  local chars = db.chars
+  chars[#chars + 1] = "Old-Realm"; local real = #chars
+  chars[#chars + 1] = "Old-"; local copy = #chars
+  store.roster[real] = { class = "MAGE", level = 10, played = 5000, pre = 4000 }
+  store.roster[copy] = { class = "MAGE", level = 14, played = 9000, pre = 8800 }
+  store.days[20231101] = { [copy] = { p = { [10] = 600 }, a = {} } }
+  store.sessions[#store.sessions + 1] = copy .. ":1698800000:600:0:1698800600"
+  ns.Add("skinning", 1, { x = 100, y = 100, time = 1698800000, npc = 1, char = copy, skill = 1, items = { [2318] = 1 } })
+  ns.MergeRealmless()
+  local r = store.roster[real]
+  local moved = 0
+  for _, l in pairs(db.events.skinning) do
+    for _, s in ipairs(l) do if ns.Decode(s).char == real then moved = moved + 1 end end
+  end
+  mergeOk = chars[copy] == "" and store.roster[copy] == nil and r.level == 14 and r.played == 9000 and r.pre == 4000
+    and store.days[20231101][real].p[10] == 600 and store.days[20231101][copy] == nil and moved == 1
+    and store.sessions[#store.sessions]:match("^(%d+):") == tostring(real)
+  P.Forget(ns.CharIndex()) -- (never the one you're playing)
+  local mine = store.roster[ns.CharIndex()] ~= nil
+  P.Forget(real)
+  local tp = ns.MapUI.dock.timePage
+  local drew = pcall(tp.Update, tp)
+  forgetOk = mine and store.roster[real] == nil and store.days[20231101][real] == nil and store.forgotten[real] == true
+    and drew and moved == 1 and not store.sessions[#store.sessions]:match("^" .. real .. ":")
+  store.days[20231101] = nil
+end
+
 -- every command again, with your own records
 for _, cmd in ipairs({ "", "", "stats", "time", "summary", "tracker", "tracker", "chat", "chat", "share", "import", "debug", "fake", "help" }) do
   local ok, err = pcall(SlashCmdList.FIELDNOTES, cmd)
@@ -942,6 +974,10 @@ def play(flavor, stubs, verbose):
          rt.globals().statsPageOk is True),
         ("time: counts play, leaves AFK out unless asked, /played asked quietly, every range draws, the class key picks out a class",
          rt.globals().timePageOk is True),
+        ("characters: a realm-less copy folds into the real one, records, hours and sessions with it",
+         rt.globals().mergeOk is True),
+        ("characters: forgetting one takes their time off the page, never yours, records stay",
+         rt.globals().forgetOk is True),
         ("stats page fills its numbers", stats.split("|")[0].replace(",", "").isdigit() and stats.split("|")[1] != "-"),
         ("stats page: Me counts fewer skins than Account",
          0 < int(me_skins.replace(",", "")) < int(stats.split("|")[0].replace(",", ""))),

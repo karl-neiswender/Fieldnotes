@@ -1,5 +1,13 @@
 # Fieldnotes changelog
 
+## Unreleased
+
+- **Each character shows once on the Time page.** On Forever the game sometimes leaves the realm
+  out at log in, which filed a character a second time. Those copies fold back into the real
+  character, with every record and minute played.
+- **Forget a character**: right-click their row on the Time page. Their play time leaves the page,
+  what they gathered stays on the map, and logging in on them brings them back.
+
 ## 0.12.0
 
 - **Each gathering page shows the skill its zone asks for**, next to the zone's name. Fishing shows

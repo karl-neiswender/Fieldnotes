@@ -83,19 +83,123 @@ local function InitDB()
     FN.db = db
 end
 
+-- One character, one slot. At log in Forever can answer GetRealmName() with "", which once
+-- filed a character a second time as "Name-" beside "Name-Realm" (Karl saw each name twice
+-- on the Time page, 2026-12-01). A realm-less slot is folded into the one real slot of that
+-- name: its records, hours, sessions and roster move over, and the empty slot is left as ""
+-- (positions in db.chars never shift; records point at them).
+local function MergeChar(from, to)
+    local db = FN.db
+    for _, byMap in pairs(db.events) do
+        for _, list in pairs(byMap) do
+            for i, s in ipairs(list) do
+                local head, c, tail = s:match("^(%d*:%d*:%d+:%d+:)(%d+)(:.*)$")
+                if c and tonumber(c) == from then list[i] = head .. to .. tail end
+            end
+        end
+    end
+    local p = db.playtime
+    if p then
+        for _, chars in pairs(p.days or {}) do
+            local e = chars[from]
+            if e then
+                local t = chars[to] or { p = {}, a = {} }
+                chars[to] = t
+                for _, part in ipairs({ "p", "a" }) do
+                    t[part] = t[part] or {}
+                    for h, v in pairs(e[part] or {}) do t[part][h] = (t[part][h] or 0) + v end
+                end
+                chars[from] = nil
+            end
+        end
+        for i, s in ipairs(p.sessions or {}) do
+            local c, rest = s:match("^(%d+)(:.*)$")
+            if c and tonumber(c) == from then p.sessions[i] = to .. rest end
+        end
+        local roster = p.roster or {}
+        local a, b = roster[from], roster[to]
+        if a then
+            if b then
+                -- the later look wins (more /played), level and /played only go up, and the
+                -- time from before Fieldnotes is the earliest answer (it was all tracked since)
+                local new, old = a, b
+                if (b.played or 0) > (a.played or 0) then new, old = b, a end
+                local m = {}
+                for k, v in pairs(old) do m[k] = v end
+                for k, v in pairs(new) do m[k] = v end
+                m.level = math.max(a.level or 0, b.level or 0)
+                if m.level == 0 then m.level = nil end
+                m.played = math.max(a.played or 0, b.played or 0)
+                if a.pre and b.pre then m.pre = math.min(a.pre, b.pre) end
+                roster[to] = m
+            else
+                roster[to] = a
+            end
+            roster[from] = nil
+        end
+    end
+    db.chars[from] = ""
+end
+
+-- fold every "Name-" slot into the single "Name-Realm" slot of that name, where there is one
+local function MergeRealmless()
+    local chars = FN.db.chars
+    for i, k in ipairs(chars) do
+        local name = k:match("^(.+)%-$")
+        if name then
+            local to
+            for j, k2 in ipairs(chars) do
+                local n2, realm = k2:match("^(.-)%-(.+)$")
+                if n2 == name and realm ~= "" then
+                    if to then to = nil; break end -- the same name on two realms: can't tell which
+                    to = j
+                end
+            end
+            if to then MergeChar(i, to) end
+        end
+    end
+end
+FN.MergeRealmless = MergeRealmless -- (for tools/check.py)
+
 -- this character's position in db.chars, added on first use
 function FN.CharIndex()
     if FN.charIndex then return FN.charIndex end
-    local key = (UnitName("player") or "?") .. "-" .. (GetRealmName() or "?")
-    for i, k in ipairs(FN.db.chars) do
-        if k == key then
-            FN.charIndex = i
-            return i
+    local name = UnitName("player") or "?"
+    local realm = GetRealmName and GetRealmName() or ""
+    if realm == "" and GetNormalizedRealmName then realm = GetNormalizedRealmName() or "" end
+    local chars = FN.db.chars
+    local found
+    if realm ~= "" then
+        local key = name .. "-" .. realm
+        for i, k in ipairs(chars) do
+            if k == key then found = i; break end
+        end
+        if not found then
+            table.insert(chars, key)
+            found = #chars
+            MergeRealmless() -- (a "Name-" slot from an earlier log in now has its realm)
+        end
+    else
+        -- no realm yet: the one slot of this name, else a "Name-" slot to fold in later
+        for i, k in ipairs(chars) do
+            local n2 = k:match("^(.-)%-")
+            if n2 == name then
+                if found then found = nil; break end
+                found = i
+            end
+        end
+        if not found then
+            for i, k in ipairs(chars) do
+                if k == name .. "-" then found = i; break end
+            end
+        end
+        if not found then
+            table.insert(chars, name .. "-")
+            found = #chars
         end
     end
-    table.insert(FN.db.chars, key)
-    FN.charIndex = #FN.db.chars
-    return FN.charIndex
+    FN.charIndex = found
+    return found
 end
 
 -- ------------------------------------------------------------
@@ -174,6 +278,7 @@ boot:SetScript("OnEvent", function(self, event, name)
             self:UnregisterEvent("ADDON_LOADED")
         end
     elseif event == "PLAYER_LOGIN" then
+        MergeRealmless()
         FN.CharIndex()
         for _, fn in ipairs(FN.onLogin) do fn() end
     end

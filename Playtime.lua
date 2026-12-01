@@ -34,6 +34,28 @@ function PT.Store()
     return p
 end
 
+-- Forget a character (deleted, or not wanted on the Time page): their time, sessions and roster
+-- go, and they leave the character list. Their gathering records stay on the map. Logging in on
+-- them again brings them back. (Karl, 2026-12-01: old characters like Doug kept a row.)
+function PT.Forget(char)
+    if not char or (cur and cur.char == char) then return end -- (not the one you're playing)
+    local p = PT.Store()
+    p.roster[char] = nil
+    for _, chars in pairs(p.days) do chars[char] = nil end
+    local keep, at = {}, nil
+    for i, s in ipairs(p.sessions) do
+        local c = PT.DecodeSession(s)
+        if c ~= char then
+            keep[#keep + 1] = s
+            if cur and cur.i == i then at = #keep end
+        end
+    end
+    p.sessions = keep
+    if cur and at then cur.i = at end
+    p.forgotten = p.forgotten or {}
+    p.forgotten[char] = true
+end
+
 -- "char:start:secs:afk:last" <-> numbers
 function PT.DecodeSession(s)
     local c, start, secs, afk, seen = s:match("^(%d+):(%d+):(%d+):(%d+):(%d+)$")
@@ -123,6 +145,7 @@ end
 local function Start()
     local store = PT.Store()
     local char = FN.CharIndex()
+    if store.forgotten then store.forgotten[char] = nil end -- (back on a forgotten character)
     local now = time()
     -- a /reload: the last session of this character, seen moments ago, carries on
     for i = #store.sessions, 1, -1 do

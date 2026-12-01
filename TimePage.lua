@@ -172,7 +172,7 @@ function TP.Collect(range, focus, withAfk)
     if focus then lo, hi = cols[focus].lo, cols[focus].hi end
     local d = { cols = cols, focus = focus, roster = store.roster, firstKey = firstKey, secs = 0, prev = 0,
         perChar = {}, byClass = {}, heat = {}, got = {}, copper = 0, days = {}, sessions = 0, longest = 0,
-        firstHour = nil, all = {} }
+        firstHour = nil, all = {}, forgotten = store.forgotten or {} }
     for dw = 1, 7 do
         d.heat[dw] = {}
         for h = 0, 23 do d.heat[dw][h] = 0 end
@@ -598,9 +598,38 @@ function TP.Build(parent, opts)
         r.detail:SetWidth(GW - 8)
         r.detail:SetJustifyH("LEFT")
         r.detail:SetSpacing(3)
-        r:SetScript("OnEnter", function(self) self.hl:Show() end)
-        r:SetScript("OnLeave", function(self) self.hl:Hide() end)
-        r:SetScript("OnClick", function(self)
+        -- right-click forgets a character, with the game's own confirm (not the one you're playing,
+        -- and not demo mode's sample)
+        local function Forgettable(self)
+            return self.char and self.char ~= FN.CharIndex() and FN.View() == FN.db and FN.Playtime
+        end
+        r:RegisterForClicks("LeftButtonUp", "RightButtonUp")
+        r:SetScript("OnEnter", function(self)
+            self.hl:Show()
+            if Forgettable(self) then Tip(self, self.who, nil, nil, "Right-click to forget this character") end
+        end)
+        r:SetScript("OnLeave", function(self)
+            self.hl:Hide()
+            GameTooltip:Hide()
+        end)
+        r:SetScript("OnClick", function(self, button)
+            if button == "RightButton" then
+                if Forgettable(self) and StaticPopup_Show then
+                    GameTooltip:Hide()
+                    StaticPopupDialogs.FIELDNOTES_FORGET = StaticPopupDialogs.FIELDNOTES_FORGET or {
+                        text = "Forget %s?\n\nTheir play time leaves the Time page. What they gathered stays on the map. Log in on them to bring them back.",
+                        button1 = ACCEPT or "Accept", button2 = CANCEL or "Cancel",
+                        OnAccept = function(_, char)
+                            FN.Playtime.Forget(char)
+                            holder.open[char] = nil
+                            holder:Update()
+                        end,
+                        timeout = 0, whileDead = true, hideOnEscape = true, preferredIndex = 3,
+                    }
+                    StaticPopup_Show("FIELDNOTES_FORGET", self.who, nil, self.char)
+                end
+                return
+            end
             holder.open[self.char] = not holder.open[self.char] or nil
             holder:Update()
         end)
@@ -980,6 +1009,7 @@ function TP.Build(parent, opts)
             for c, v in pairs(data.perChar) do
                 if not who[c] and (v.copper > 0 or next(v.got) or v.secs > 0) then who[c] = data.roster[c] or {} end
             end
+            for c in pairs(data.forgotten) do who[c] = nil end -- (right-click a row: PT.Forget)
             local maxC = 1
             for c, r in pairs(who) do
                 local class = r.class or OTHER
@@ -1053,6 +1083,7 @@ function TP.Build(parent, opts)
                         nr = nr + 1
                         local r = Row(card, nr)
                         r.char = e.c
+                        r.who = e.name
                         local idle = e.secs <= 0
                         local ink = idle and FAINT or C.TEXT
                         r.name:SetText(e.name)
