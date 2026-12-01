@@ -651,12 +651,12 @@
   the skill a zone asks for before no fish gets away (Classic tiers 25/75/150/225/300/425, by map ID in
   Recorder.lua FN.FishingLevel; harder sub-zone lakes not split out). Red while your skill plus lure or pole
   bonus is below it (FN.ProfessionSkill now returns the bonus third). Checks pass (58), copied to Era and
-  Forever. Not seen in game.
+  Forever. Seen in game by Karl (2026-12-01).
 - Zone skill for every gathering page (2026-11-30, Karl picked "Range"): Mining, Herbalism and Skinning
   headers read "Darkshore  ·  Skill 1 to 100", easiest to hardest vein, herb or skin there (FN.ZoneSkill
   in Recorder.lua; mining and herb ranges by zone, skinning from zone creature levels). Red below the
   easiest, orange while some is out of reach, the place color once you can do it all. Fishing keeps one
-  number. Ranges written from Classic knowledge, not checked against a source; Karl to flag wrong zones.
-  Checks pass (58), copied to Era and Forever. Not seen in game.
+  number. Ranges written from Classic knowledge; Karl checked them in game (2026-12-01).
+  Checks pass (58), copied to Era and Forever. Seen in game by Karl (2026-12-01).
 - v0.12.0 release (2026-12-01, Karl: "commit and push and release"): TOC 0.12.0, CHANGELOG 0.12.0 (zone
   skill on each gathering page). Tag v0.12.0 pushed to trigger the CurseForge workflow.
