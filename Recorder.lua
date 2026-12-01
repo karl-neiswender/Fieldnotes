@@ -118,8 +118,9 @@ function FN.ProfessionSkill(prof)
     end
     if GetNumSkillLines and GetSkillLineInfo then
         for i = 1, GetNumSkillLines() do
-            local name, isHeader, _, rank, _, _, maxRank = GetSkillLineInfo(i)
-            if not isHeader and name and Matches(name) then return rank or 0, maxRank end
+            -- (the third return is the bonus from a lure or pole, which fishing counts)
+            local name, isHeader, _, rank, _, bonus, maxRank = GetSkillLineInfo(i)
+            if not isHeader and name and Matches(name) then return rank or 0, maxRank, bonus or 0 end
         end
     end
     -- a client that lists professions apart from the legacy skills pane
@@ -135,6 +136,81 @@ function FN.ProfessionSkill(prof)
     return 0
 end
 function FN.SkinningSkill() return FN.ProfessionSkill("skinning") end
+
+-- The fishing skill a zone asks for before no fish gets away (Classic tiers: 25, 75, 150, 225,
+-- 300, 425), by the world map's zone ID. Some zones have a harder lake or bay than the rest
+-- (Jaguero Isle, Bay of Storms, Jademir Lake); this is the zone's usual water.
+local FISHING_LEVEL = {
+    -- cities and starting zones
+    [1453] = 25, [1454] = 25, [1455] = 25, [1456] = 25, [1457] = 25, [1458] = 25,
+    [1426] = 25, [1411] = 25, [1429] = 25, [1412] = 25, [1438] = 25, [1420] = 25,
+    [1413] = 75, [1439] = 75, [1432] = 75, [1421] = 75, [1436] = 75,                -- Barrens, Darkshore, Loch Modan, Silverpine, Westfall
+    [1440] = 150, [1431] = 150, [1424] = 150, [1433] = 150, [1442] = 150, [1437] = 150, -- Ashenvale, Duskwood, Hillsbrad, Redridge, Stonetalon, Wetlands
+    [1416] = 225, [1417] = 225, [1443] = 225, [1445] = 225, [1434] = 225, [1435] = 225, [1441] = 225, -- Alterac, Arathi, Desolace, Dustwallow, Stranglethorn, Swamp of Sorrows, Thousand Needles
+    [1447] = 300, [1448] = 300, [1444] = 300, [1450] = 300, [1446] = 300, [1425] = 300, [1449] = 300, [1422] = 300, -- Azshara, Felwood, Feralas, Moonglade, Tanaris, Hinterlands, Un'Goro, Western Plaguelands
+    [1428] = 425, [1430] = 425, [1423] = 425, [1451] = 425, [1452] = 425,           -- Burning Steppes, Deadwind Pass, Eastern Plaguelands, Silithus, Winterspring
+}
+function FN.FishingLevel(mapID) return mapID and FISHING_LEVEL[mapID] end
+
+-- Mining and Herbalism: the easiest and hardest vein or herb a zone grows, as the skill each needs
+-- (Copper 1, Tin 65, Silver 75, Iron 125, Gold 155, Mithril 175, Truesilver 230, Small Thorium 245,
+-- Rich Thorium 275; Peacebloom 1 ... Black Lotus 300). Zone by zone from Classic's spawns, rounded
+-- to what you will usually meet there; a zone with none is left out.
+local MINING_RANGE = {
+    [1429] = { 1, 1 }, [1426] = { 1, 1 }, [1411] = { 1, 1 }, [1412] = { 1, 1 }, [1420] = { 1, 1 },
+    [1436] = { 1, 75 }, [1432] = { 1, 75 }, [1439] = { 1, 75 }, [1413] = { 1, 75 }, [1421] = { 1, 75 }, [1433] = { 1, 75 },
+    [1442] = { 1, 125 }, [1440] = { 1, 125 }, [1437] = { 1, 155 },
+    [1431] = { 65, 155 }, [1424] = { 65, 155 }, [1441] = { 65, 155 }, [1417] = { 65, 175 },
+    [1443] = { 65, 230 }, [1434] = { 65, 230 },
+    [1416] = { 125, 230 }, [1418] = { 125, 230 }, [1435] = { 125, 230 }, [1445] = { 125, 230 },
+    [1444] = { 125, 245 }, [1427] = { 125, 245 }, [1425] = { 155, 245 }, [1446] = { 155, 245 },
+    [1447] = { 155, 275 }, [1428] = { 155, 275 }, [1419] = { 175, 245 }, [1422] = { 175, 245 },
+    [1449] = { 175, 275 }, [1448] = { 175, 275 }, [1423] = { 175, 275 }, [1452] = { 175, 275 }, [1451] = { 230, 275 },
+}
+local HERB_RANGE = {
+    [1429] = { 1, 15 }, [1426] = { 1, 15 }, [1411] = { 1, 15 }, [1412] = { 1, 15 }, [1420] = { 1, 15 }, [1438] = { 1, 15 },
+    [1436] = { 1, 85 }, [1421] = { 1, 85 }, [1432] = { 1, 100 }, [1439] = { 1, 100 }, [1433] = { 1, 100 }, [1413] = { 1, 115 },
+    [1442] = { 15, 125 }, [1440] = { 50, 125 }, [1431] = { 70, 125 }, [1437] = { 70, 150 }, [1424] = { 70, 160 },
+    [1441] = { 100, 170 }, [1417] = { 85, 185 }, [1443] = { 85, 185 }, [1445] = { 85, 185 }, [1416] = { 125, 195 },
+    [1434] = { 85, 210 }, [1418] = { 115, 205 }, [1435] = { 85, 235 }, [1444] = { 85, 230 }, [1425] = { 160, 245 },
+    [1446] = { 205, 210 }, [1427] = { 205, 205 }, [1419] = { 205, 250 }, [1447] = { 85, 280 }, [1449] = { 230, 280 },
+    [1448] = { 220, 285 }, [1428] = { 205, 300 }, [1422] = { 220, 285 }, [1423] = { 220, 300 }, [1452] = { 260, 300 },
+    [1451] = { 260, 300 },
+}
+-- Skinning: a creature's skin needs skill by its level (any skill to 10, then 10 a level to 20,
+-- then 5 a level), so a zone's range comes from its creatures' levels
+local ZONE_LEVELS = {
+    [1429] = { 1, 10 }, [1426] = { 1, 10 }, [1411] = { 1, 10 }, [1412] = { 1, 10 }, [1438] = { 1, 10 }, [1420] = { 1, 10 },
+    [1436] = { 10, 20 }, [1432] = { 10, 20 }, [1439] = { 10, 20 }, [1413] = { 10, 25 }, [1421] = { 10, 20 },
+    [1433] = { 15, 25 }, [1442] = { 15, 27 }, [1440] = { 18, 30 }, [1431] = { 18, 30 }, [1437] = { 20, 30 },
+    [1424] = { 20, 30 }, [1441] = { 25, 35 }, [1416] = { 30, 40 }, [1417] = { 30, 40 }, [1443] = { 30, 40 },
+    [1434] = { 30, 45 }, [1418] = { 35, 45 }, [1435] = { 35, 45 }, [1445] = { 35, 45 }, [1444] = { 40, 50 },
+    [1425] = { 40, 50 }, [1446] = { 40, 50 }, [1427] = { 43, 50 }, [1447] = { 45, 55 }, [1419] = { 45, 55 },
+    [1449] = { 48, 55 }, [1448] = { 48, 55 }, [1428] = { 50, 58 }, [1422] = { 51, 58 }, [1423] = { 53, 60 },
+    [1452] = { 53, 60 }, [1430] = { 55, 60 }, [1451] = { 55, 60 },
+}
+local function SkinSkill(level)
+    if level <= 10 then return 1 end
+    if level <= 20 then return (level - 10) * 10 end
+    return level * 5
+end
+
+-- the skill a zone asks of a profession: lowest and highest (the same for Fishing), or nil
+function FN.ZoneSkill(prof, mapID)
+    if not mapID then return nil end
+    if prof == "fishing" then
+        local need = FISHING_LEVEL[mapID]
+        return need, need
+    end
+    local r
+    if prof == "mining" then r = MINING_RANGE[mapID]
+    elseif prof == "herbalism" then r = HERB_RANGE[mapID]
+    elseif prof == "skinning" then
+        local lv = ZONE_LEVELS[mapID]
+        if lv then return SkinSkill(lv[1]), SkinSkill(lv[2]) end
+    end
+    if r then return r[1], r[2] end
+end
 
 local function PlayerPosition()
     if not (C_Map and C_Map.GetBestMapForUnit) then return 0 end

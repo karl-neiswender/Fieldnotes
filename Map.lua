@@ -1165,7 +1165,7 @@ local function Draw()
         on = s.on, mode = s.mode, show = s.show, leather = s.leather, colors = s.colors, when = s.when,
         inDemo = FN.View() ~= FN.db, kind = "zone", keyCorner = "BOTTOMLEFT", leathers = {}, colorOf = {},
         prof = s.prof, p = M.PROF[s.prof] or { unit = "gather", units = "gathers", material = "gathers", verb = "gathered" },
-        place = mapID and C_Map.GetMapInfo(mapID) and C_Map.GetMapInfo(mapID).name,
+        place = mapID and C_Map.GetMapInfo(mapID) and C_Map.GetMapInfo(mapID).name, mapID = mapID,
     }
     M.model = model
 

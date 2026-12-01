@@ -3037,6 +3037,20 @@ local function RenderDock(m)
     local pc = dash and C.SUBTEXT or LabelTint(p.color)
     dock.place:SetTextColor(pc[1], pc[2], pc[3])
     local place = dash and ("All professions" .. (m.place and ("  ·  " .. m.place) or "")) or (m.place or "")
+    -- the skill the zone asks of this profession: Fishing one number, the others a range (easiest to
+    -- hardest vein, herb or skin). Red while yours (with any lure, pole or tool bonus) is below the
+    -- easiest, orange while some is still out of reach, the place's own color once you can do it all
+    local lo, hi
+    if not dash and m.place and FN.ZoneSkill then lo, hi = FN.ZoneSkill(s.prof, m.mapID) end
+    if lo then
+        local rank, _, bonus = 0, nil, 0
+        if FN.ProfessionSkill then rank, _, bonus = FN.ProfessionSkill(s.prof) end
+        local have = (rank or 0) + (bonus or 0)
+        local line = (lo == hi) and ("Skill " .. hi) or ("Skill " .. lo .. " to " .. hi)
+        if have < lo then line = "|cffff4040" .. line .. "|r"
+        elseif have < hi then line = "|cffff8c26" .. line .. "|r" end -- Session.lua's ORANGE
+        place = place .. "  ·  " .. line
+    end
     -- sample data is said once, up here, on every page (it was the key's last line, dropped first
     -- when short, so some pages said it and some did not)
     -- (not in the gallery screenshots: players never see demo mode)
