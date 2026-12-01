@@ -647,3 +647,16 @@
   drops it while the left button is held, so a drag closes the tooltip. Confirmed in game.
 - v0.11.1 release (2026-11-23, Karl: "release the current version"): TOC 0.11.1, CHANGELOG 0.11.1 (hot
   spots let the map through). Tag v0.11.1 pushed to trigger the CurseForge workflow.
+- Zone fishing skill (2026-11-29, Karl, no mockup): the Fishing page's header reads "Darkshore  ·  Skill 75",
+  the skill a zone asks for before no fish gets away (Classic tiers 25/75/150/225/300/425, by map ID in
+  Recorder.lua FN.FishingLevel; harder sub-zone lakes not split out). Red while your skill plus lure or pole
+  bonus is below it (FN.ProfessionSkill now returns the bonus third). Checks pass (58), copied to Era and
+  Forever. Not seen in game.
+- Zone skill for every gathering page (2026-11-30, Karl picked "Range"): Mining, Herbalism and Skinning
+  headers read "Darkshore  ·  Skill 1 to 100", easiest to hardest vein, herb or skin there (FN.ZoneSkill
+  in Recorder.lua; mining and herb ranges by zone, skinning from zone creature levels). Red below the
+  easiest, orange while some is out of reach, the place color once you can do it all. Fishing keeps one
+  number. Ranges written from Classic knowledge, not checked against a source; Karl to flag wrong zones.
+  Checks pass (58), copied to Era and Forever. Not seen in game.
+- v0.12.0 release (2026-12-01, Karl: "commit and push and release"): TOC 0.12.0, CHANGELOG 0.12.0 (zone
+  skill on each gathering page). Tag v0.12.0 pushed to trigger the CurseForge workflow.

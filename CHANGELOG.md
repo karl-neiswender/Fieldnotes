@@ -1,5 +1,14 @@
 # Fieldnotes changelog
 
+## 0.12.0
+
+- **Each gathering page shows the skill its zone asks for**, next to the zone's name. Fishing shows
+  one number, the skill you need so no fish gets away (Darkshore: Skill 75). Mining, Herbalism and
+  Skinning show a range, from the easiest vein, herb or skin there to the hardest (Darkshore mining:
+  Skill 1 to 75). It is red while you can't gather anything there yet, orange while some is still out
+  of reach, and turns back to the zone's normal color once you can gather it all. Lure, pole and gear
+  bonuses count.
+
 ## 0.11.1
 
 - **Hot spots no longer get in the way on the map.** You can drag the map, and hover and click its
