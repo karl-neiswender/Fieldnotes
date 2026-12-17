@@ -16,13 +16,3 @@ Found a bug or have an idea? Open an issue on [GitHub](https://github.com/karl-n
 ## Next
 
 - **Warcraft Forever checks** after its launch: gathering, loot and map positions on the live client.
-- **Stats and Share for every profession:** the stats window and share text still cover skinning only.
-- **A profession switch on the full-screen map,** to match the dock's tabs.
-- **Node names everywhere:** veins and herbs by name in hot spots and tooltips.
-
-## Later
-
-- **Community dataset:** shared notes merged and shipped with releases, so new players start with a
-  map full of known grounds.
-- **When you gather:** a day and hour grid, to see when spots are busiest.
-- **Compare views:** your notes against the community's.

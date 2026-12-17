@@ -66,12 +66,6 @@ local ZONES = {
         { 990111, "Longtooth Runner", "Beast", 42, 44, 220, { { 700, 520, 26 }, { 740, 420, 22 } }, { { THICK, 0.8, 2 }, { HEAVY, 0.3, 1 }, { RUINED, 0.1, 1 } } },
     },
 }
--- the Community layer's extra spot per zone: somewhere you never found, on open ground too
-local COMMUNITY_EXTRA = {
-    [1429] = { 260, 600, 22 }, [1426] = { 520, 480, 22 }, [1438] = { 520, 640, 20 }, [1411] = { 520, 520, 20 },
-    [1412] = { 560, 560, 22 }, [1420] = { 470, 380, 22 }, [1436] = { 440, 700, 22 }, [1413] = { 450, 560, 24 },
-    [1434] = { 370, 560, 20 }, [1417] = { 400, 460, 22 }, [1418] = { 560, 360, 22 }, [1444] = { 680, 600, 20 },
-}
 -- The other professions, the same shape: profession -> zone -> sources
 --   { demo ID, name, skill, spots { x, y, spread }, loot { itemID, chance, most } }
 -- Cloth's loot may roll nothing: a humanoid that dropped no cloth still counts as a loot.
@@ -204,27 +198,6 @@ function FN.DemoLoad()
             end
         end
     end
-    -- the Community layer: many more players, spread wider, plus one spot per zone you never found
-    local community = { events = {} }
-    for _, mapID in ipairs(mapIDs) do
-        local list = ZONES[mapID]
-        for ci, c in ipairs(list) do
-            local spots = {}
-            for _, spot in ipairs(c[7]) do spots[#spots + 1] = { spot[1], spot[2], spot[3] * 1.2 } end
-            if ci == 1 and COMMUNITY_EXTRA[mapID] then spots[#spots + 1] = COMMUNITY_EXTRA[mapID] end
-            for _, spot in ipairs(spots) do
-                for _ = 1, 200 + math.floor(Rand() * 200) do
-                    FN.Add("skinning", mapID, {
-                        x = Clamp(spot[1] + Gauss() * spot[3]), y = Clamp(spot[2] + Gauss() * spot[3]),
-                        time = now - math.floor(Rand() * DAYS * 86400), npc = c[1], char = 0,
-                        skill = c[6] + math.floor(Rand() * 15), items = Roll(c),
-                    }, community)
-                end
-            end
-        end
-    end
-    store.community = community
-
     -- veins, herbs, catches and humanoid loots, in the same sessions as skins
     local gathered = 0
     for _, prof in ipairs({ "mining", "herbalism", "fishing", "cloth", "treasure" }) do
@@ -271,7 +244,7 @@ function FN.DemoLoad()
 
     FN.db.demo = store
     FN.db.settings.demo = true
-    FN.Print(string.format("Demo mode on: %d sample skins in %d zones and %d other gathers (ore, herbs, fish, cloth), from 3 made-up characters, plus a sample Community layer.", total, #mapIDs, gathered))
+    FN.Print(string.format("Demo mode on: %d sample skins in %d zones and %d other gathers (ore, herbs, fish, cloth), from 3 made-up characters.", total, #mapIDs, gathered))
     FN.NotifyData()
 end
 

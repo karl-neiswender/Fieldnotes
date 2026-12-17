@@ -23,8 +23,8 @@ for p in (os.path.join(here, ".py"), os.path.join(root, "..", "ForeverGoalTracke
 from PIL import Image  # noqa: E402
 
 # the same order as SHOTS in Shots.lua
-NAMES = ["01-dashboard", "02-heat", "03-herbalism", "04-points", "05-community", "06-continent",
-         "07-session", "08-settings", "09-stats", "10-share"]
+NAMES = ["01-dashboard", "02-heat", "03-herbalism", "04-points", "06-continent",
+         "07-session", "08-settings", "09-stats"]
 MARGIN = 10
 
 args = sys.argv[1:]

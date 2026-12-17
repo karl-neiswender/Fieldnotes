@@ -14,13 +14,11 @@ local SHOTS = {
     { file = "02-heat", map = 1434, prof = "skinning", mode = "heat", show = "account" },
     { file = "03-herbalism", map = 1429, prof = "herbalism", mode = "heat", show = "account", colors = "solar" },
     { file = "04-points", map = 1436, prof = "skinning", mode = "points", show = "account" },
-    { file = "05-community", map = 1413, prof = "skinning", mode = "heat", show = "community", colors = "frost" },
     { file = "06-continent", map = 1415, prof = "skinning", mode = "heat", show = "account" },
     { file = "07-session", map = 1426, prof = "mining", mode = "spotlight", show = "account", session = true,
         subject = "tracker" },
     { file = "08-settings", map = 1426, prof = "fishing", mode = "heat", show = "account", settings = true },
     { file = "09-stats", subject = "stats" },
-    { file = "10-share", subject = "share" },
 }
 FN.SHOTS = SHOTS
 
@@ -59,7 +57,6 @@ local function Stage(shot)
     local s = FN.Map.S()
     if FN.HideTracker then FN.HideTracker() end
     if FN.HideStats then FN.HideStats() end
-    if FN.ShareFrame and FN.ShareFrame() then FN.ShareFrame():Hide() end
     if shot.map then
         s.on = true
         s.mode = shot.mode or "heat"
@@ -99,13 +96,11 @@ local function Stage(shot)
         end
     end
     if shot.subject == "stats" then FN.ShowStats() end
-    if shot.subject == "share" then FN.ShowShare() end
 end
 
 local function Subject(shot)
     if shot.subject == "tracker" then return Union(MapRect(), Pixels(FN.TrackerFrame and FN.TrackerFrame())) end
     if shot.subject == "stats" then return Pixels(FN.StatsFrame and FN.StatsFrame()) end
-    if shot.subject == "share" then return Pixels(FN.ShareFrame and FN.ShareFrame()) end
     return MapRect()
 end
 
@@ -153,7 +148,6 @@ function FN.TakeShots(only)
         FN.Map.SetLit(nil)
         FN.MapUI.OpenSettings(false)
         if FN.HideStats then FN.HideStats() end
-        if FN.ShareFrame and FN.ShareFrame() then FN.ShareFrame():Hide() end
         if not hadDemo then FN.DemoClear() end
         if setCVar then
             if cvars[1] then pcall(setCVar, "screenshotFormat", cvars[1]) end

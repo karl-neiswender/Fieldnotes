@@ -9,7 +9,7 @@ local ADDON, FN = ...
 --   Full-screen map: one toolbar centred at the top and a small key in a bottom corner.
 --
 -- Both hold the same things: the profession, the on/off switch, View, Show, the material list
--- (leather, ore...), the key, the session (start, pause, end), Stats, Share and a gear for the
+-- (leather, ore...), the key, the session (start, pause, end), Stats and a gear for the
 -- two settings left (Colors, When).
 --
 -- Professions v4 (design/professions-v4-2026-11-04): under the dock's Fieldnotes tab, one small
@@ -43,7 +43,7 @@ local LABEL_GAP = 16 -- a label's top to its controls' top
 local CTRL_H = 22
 local GROUP_GAP = 16 -- controls' bottom to the next label
 local STEP = LABEL_GAP + CTRL_H + GROUP_GAP
-local FOOTER_H = 4 -- the room under the session row (Stats, Share and settings moved to the tabs)
+local FOOTER_H = 4 -- the room under the session row (Stats and settings moved to the tabs)
 local EDGE_TUCK = 10 -- the map window's art stops this far inside its border frame's edge
 local LIST_ROWS = 6
 local GREEN = { 0.31, 0.75, 0.23 }
@@ -102,7 +102,6 @@ end
 local SHOWS = {
     { key = "me", label = "Me", tip = "This character only" },
     { key = "account", label = "Account", tip = "Every character on this account" },
-    { key = "community", label = "Community", tip = "Everyone who has shared, merged", soon = true },
 }
 local SCHEME_NAMES = { thermal = "Thermal", solar = "Solar", frost = "Frost", plasma = "Plasma", viridis = "Viridis" }
 local WHENS = { { 0, "All time" }, { 30, "30 days" }, { 7, "7 days" } }
@@ -177,26 +176,12 @@ local function Choice(parent, label, onClick, tip)
     return b
 end
 
--- A Show button. Community is switched off until it ships ("Coming soon"): dimmed, never chosen,
--- and its click does nothing. Flip `soon` off in SHOWS to bring it back.
 local function ShowChoice(parent, sh)
     local b = Choice(parent, sh.label, function()
-        if sh.soon then return end
         M.S().show = sh.key
         Refresh()
     end, sh.tip)
     b.key = sh.key
-    if sh.soon then
-        b.soon = true
-        b.text:SetAlpha(0.4)
-        b:SetScript("OnEnter", function(self)
-            GameTooltip:SetOwner(self, "ANCHOR_BOTTOM")
-            GameTooltip:SetText(sh.label, 1, 1, 1)
-            GameTooltip:AddLine("Coming soon", C.TITLE[1], C.TITLE[2], C.TITLE[3])
-            GameTooltip:Show()
-        end)
-        b:SetScript("OnLeave", function() GameTooltip:Hide() end)
-    end
     return b
 end
 
@@ -279,7 +264,7 @@ end
 -- The dropdown list: one, shared by every dropdown in the add-on. The button that opens it hands
 -- over a provider: function() return items, chosenKey, onPick, ruleAfterZero end. An item is
 -- { key, label, count?, color?, plain?, disabled? }: a color gives it a dot, plain gives it none,
--- disabled dims it and ignores clicks (Community: "Coming soon"). The leather list is the biggest
+-- disabled dims it and ignores clicks. The leather list is the biggest
 -- user: this map's leathers, most first, with how many; past six it scrolls (wheel, thin bar).
 -- ------------------------------------------------------------
 local list
@@ -452,7 +437,7 @@ local function ToggleList(owner, provider)
     list:SetPoint("TOPLEFT", owner, "BOTTOMLEFT", 0, -3)
     FillList()
     list:Show()
-    list:Raise() -- above the stats or share window, if one is open
+    list:Raise() -- above any of our windows, if one is open
     if owner.arrow then owner.arrow:SetRotation(math.pi) end
 end
 
@@ -522,8 +507,7 @@ end
 local function ShowProvider()
     local items = {}
     for i, sh in ipairs(SHOWS) do
-        items[i] = { key = sh.key, label = sh.label, plain = true, disabled = sh.soon,
-            count = sh.soon and "Coming soon" or nil }
+        items[i] = { key = sh.key, label = sh.label, plain = true }
     end
     return items, M.S().show, function(key)
         M.S().show = key
@@ -1329,14 +1313,6 @@ local function SettingsBody(parent, width, noWhen)
         GameTooltip:Show()
     end)
     b.auto:SetScript("OnLeave", function() GameTooltip:Hide() end)
-    -- sharing lives here now: one button for the share window (Share and Import)
-    b.shareLabel = Label(parent, "SHARE")
-    b.share = Choice(parent, "Share or import notes", function() FN.ShowShare() end,
-        "Copy your notes as one line of text, or paste someone else's")
-    b.share.icon = b.share:CreateTexture(nil, "OVERLAY")
-    b.share.icon:SetTexture(St.Icon("share-white"))
-    b.share.icon:SetSize(12, 12)
-    b.share.icon:SetPoint("RIGHT", b.share.text, "LEFT", -6, 0)
     b.reset = Choice(parent, "Reset map settings", function()
         local s = M.S()
         s.colors, s.when, s.strength, s.spread, s.dim, s.leather = M.DEFAULTS.colors, M.DEFAULTS.when,
@@ -1440,14 +1416,7 @@ local function SettingsBody(parent, width, noWhen)
         self.auto:ClearAllPoints()
         self.auto:SetPoint("TOPRIGHT", parent, "TOPLEFT", x + width, y)
         self.auto.toggle:SetOn(FN.db.settings.autoSession ~= false)
-        y = y - 18 - 24
-        self.shareLabel:ClearAllPoints()
-        self.shareLabel:SetPoint("TOPLEFT", parent, "TOPLEFT", x, y)
-        y = y - 16
-        self.share:SetSize(width, 22)
-        self.share:ClearAllPoints()
-        self.share:SetPoint("TOPLEFT", parent, "TOPLEFT", x, y)
-        return y - 22
+        return y - 18
     end
     return b
 end
@@ -1745,7 +1714,7 @@ Glide = function(t, instant)
 end
 
 -- which professions get a tab: the ones this character knows, Cloth and Treasure for everyone, and in
--- Account or Community any profession with notes
+-- Account any profession with notes
 local function TabProfs()
     local s, out = M.S(), {}
     local sum = M.Summary(s.show, 0)
@@ -1986,17 +1955,18 @@ Dashboard = function(parent)
     local d = holder.area.content
     -- Show and When: two dropdowns on one row, no section labels (they say what they are)
     local w2 = (INNER - 6) / 2
-    local y = FIRST_Y + SCROLL_TOP
+    -- Next stop above them: it looks at all your notes, whatever they say (NextStop.lua)
+    d.next = FN.NextStop.Card(d, INNER)
+    d.next:SetPoint("TOPLEFT", PAD, -4)
+    holder.next = d.next
     d.show = Dropdown(d, ShowProvider)
     d.show:SetSize(w2, CTRL_H)
-    d.show:SetPoint("TOPLEFT", PAD, y)
     d.when = Dropdown(d, WhenProvider)
     d.when:SetSize(w2, CTRL_H)
-    d.when:SetPoint("TOPLEFT", PAD + w2 + 6, y)
-    y = y - CTRL_H - 16
+    d.when:SetPoint("TOPLEFT", d.show, "TOPRIGHT", 6, 0)
     d.card = St.Frame("Frame", d)
     St.Etch(d.card, STYLE.card or STYLE.row, 4)
-    d.card:SetPoint("TOPLEFT", PAD, y)
+    d.card:SetPoint("TOPLEFT", d.show, "BOTTOMLEFT", 0, -16)
     d.card:SetWidth(INNER)
     d.rows = {}
     for i, p in ipairs(M.PROFS) do
@@ -2019,6 +1989,11 @@ Dashboard = function(parent)
 
     function holder:Update()
         local s = M.S()
+        -- the rest of the page moves up when Next stop has nothing to say
+        local y = d.next:Update() and (-4 - FN.NextStop.HEIGHT) or (FIRST_Y + SCROLL_TOP)
+        d.show:ClearAllPoints()
+        d.show:SetPoint("TOPLEFT", PAD, y)
+        y = y - CTRL_H - 16
         d.show:Update()
         d.when:Update()
         local sum = M.Summary(s.show, s.when)
@@ -2262,8 +2237,9 @@ local function BuildDock()
     dock.shows = {}
     for i, sh in ipairs(SHOWS) do
         local b = ShowChoice(body, sh)
-        b:SetSize(w3, CTRL_H)
-        b:SetPoint("TOPLEFT", PAD + (i - 1) * (w3 + 3), y - LABEL_GAP)
+        local w2 = (INNER - 3) / 2 -- two buttons fill the row
+        b:SetSize(w2, CTRL_H)
+        b:SetPoint("TOPLEFT", PAD + (i - 1) * (w2 + 3), y - LABEL_GAP)
         dock.shows[i] = b
     end
     y = y - STEP
@@ -2473,7 +2449,7 @@ local function BuildDock()
         if not rawget(dock, "flat") then x:SetFrameLevel(tb:GetFrameLevel() + 2) end
         x:SetScript("OnClick", CloseDock)
     else
-        -- (no template: the share window's X)
+        -- (no template: our own X)
         dock.close = St.IconButton(tb, "close-white", 14, CloseDock)
         dock.close:SetPoint("RIGHT", tb, "RIGHT", -6, 0)
     end
@@ -3102,7 +3078,7 @@ local function RenderDock(m)
     dock.session:Update()
     -- switched off, everything below the switch steps back
     local a = s.on and 1 or 0.45
-    for _, f in ipairs({ dock.modes[1], dock.modes[2], dock.modes[3], dock.shows[1], dock.shows[2], dock.shows[3],
+    for _, f in ipairs({ dock.modes[1], dock.modes[2], dock.modes[3], dock.shows[1], dock.shows[2],
         dock.leather, dock.key }) do
         f:SetAlpha(a)
     end
@@ -3212,7 +3188,7 @@ local function BuildToolbar()
         GameTooltip:Show()
     end)
     bar.stop:SetScript("OnLeave", function() GameTooltip:Hide() end)
-    -- Stats and Share are icons, like the gear: they spend no room on words
+    -- Stats is an icon, like the gear: it spends no room on words
     local function IconChoice(icon, onClick, tip)
         local b = Choice(bar, "", onClick, tip)
         b.icon = b:CreateTexture(nil, "OVERLAY")
@@ -3223,7 +3199,6 @@ local function BuildToolbar()
         return b
     end
     bar.stats = IconChoice("stats-white", function() FN.ToggleStats() end, "Stats")
-    bar.share = IconChoice("share-white", function() FN.ShowShare() end, "Share your notes, or import someone else's")
     bar.gear = GearButton(bar, function() SetPop(not pop.open) end)
     bar.dividers = {}
     for i = 1, 5 do
@@ -3254,7 +3229,7 @@ local function BuildToolbar()
 end
 
 -- The toolbar spans the map's full width, flush under the map window's title band: on the left
--- the name, switch and pages, then View, Show and the material list; the session, Stats, Share
+-- the name, switch and pages, then View, Show and the material list; the session, Stats
 -- and the gear sit at the right end. Switched off it narrows to the name and switch, snapped to
 -- the map's top left corner.
 local BAR_H = 36
@@ -3346,10 +3321,10 @@ local function LayoutToolbar(m)
     local ICON_W = 28
     local barW = hud:GetWidth() or 0
     local fullW = math.max(closedW, barW)
-    -- right end, from the right edge in: gear, [Stats, Share], [stop], Start, then a divider
+    -- right end, from the right edge in: gear, [Stats], [stop], Start, then a divider
     local rightBase = EDGE + 16 + GAP + (running and 16 + GAP or 0) + sessionW + SEP + 1 + SEP
-    local iconsW = 2 * (ICON_W + GAP)
-    -- the material list takes what is left (110 to 150); Stats and Share give way if even 110 is too much
+    local iconsW = ICON_W + GAP
+    -- the material list takes what is left (110 to 150); Stats gives way if even 110 is too much
     local wantLeather = dash and 0 or 110
     local leftMin = (leatherX or x) + wantLeather
     local showIcons = barW <= 0 or leftMin + rightBase + iconsW <= barW
@@ -3376,10 +3351,8 @@ local function LayoutToolbar(m)
         r = r + w + GAP
     end
     if showIcons then
-        PlaceR(bar.share, ICON_W)
         PlaceR(bar.stats, ICON_W)
     else
-        bar.share:Hide()
         bar.stats:Hide()
     end
     bar.stop:SetShown(running)
@@ -3401,8 +3374,8 @@ local function LayoutToolbar(m)
     bar:SetHeight(BAR_H)
     local inner = {}
     for _, f in ipairs(bar.profs) do inner[#inner + 1] = f end
-    for _, f in ipairs({ bar.modes[1], bar.modes[2], bar.modes[3], bar.shows[1], bar.shows[2], bar.shows[3],
-        bar.leather, bar.session, bar.stop, bar.stats, bar.share, bar.gear }) do
+    for _, f in ipairs({ bar.modes[1], bar.modes[2], bar.modes[3], bar.shows[1], bar.shows[2],
+        bar.leather, bar.session, bar.stop, bar.stats, bar.gear }) do
         inner[#inner + 1] = f
     end
     for _, d in ipairs(bar.dividers) do inner[#inner + 1] = d end
@@ -3554,14 +3527,13 @@ function MapUI.Init()
     M = FN.Map
     ui = M.ui
     St.Animate("fn-overlay", M.S().on and 1 or 0, 0, nil, M.SetOverlayAlpha) -- where the fade starts from
-    -- Community is switched off for now: a saved choice of it falls back to Account
-    if M.S().show == "community" then M.S().show = "account" end
     BuildList()
     BuildDock()
     MapUI.tab, MapUI.tabs, MapUI.home = tab, profTabs, homeTab -- for /fn debug and the checks
     MapUI.dock = dock
     -- for /fn shots: go to a page, open or close the settings
     function MapUI.GoTo(key) GoTo(key) end
+    MapUI.SetOn = SetOn
     function MapUI.OpenSettings(open)
         if (dock.sheetOpen == true) ~= (open == true) then SetSheet(open == true) end
         MapUI.Render(model)

@@ -660,3 +660,20 @@
   Checks pass (58), copied to Era and Forever. Seen in game by Karl (2026-12-01).
 - v0.12.0 release (2026-12-01, Karl: "commit and push and release"): TOC 0.12.0, CHANGELOG 0.12.0 (zone
   skill on each gathering page). Tag v0.12.0 pushed to trigger the CurseForge workflow.
+- Sharing and Community removed (2026-12-17, Karl: a merged map risks one big hot spot, and sharing did not
+  fit a personal journal). Gone: Share.lua, /fn share, /fn import, the Show row's Community button (Me and
+  Account now fill the dock's row), the Share buttons in Settings and on the full-screen toolbar, the demo's
+  Community layer, two gallery shots (05-community, 10-share; the other numbers stay), share-white.tga. A
+  saved "community" choice reads as Account (M.S). Imported notes and shareID in saved data are left alone
+  and never read. ROADMAP also loses entries that had already shipped. Checks pass (59), copied to Era and
+  Forever. Not yet seen in game; not committed. The CurseForge page text and gallery may still mention sharing.
+- Next stop (2026-12-17, Karl picked A of design/next-stop-2026-12-17): NextStop.lua (rules and card), shown
+  at the top of Home, above Show and When, which it ignores. Every gather on the account counts by its chance
+  to raise this character's skill (orange 1, yellow 0.75, green 0.25, grey or out of reach 0; all 1 at 300;
+  needs by ore and herb item, creature level, zone water), and the best heat peak wins (M.BestSpot in Map.lua).
+  Capped: a trainer. Nothing fits: "Try <zone>", only where the account has notes. The other faction's home
+  zones are left out unless this character has gathered there. Hidden with nothing to say. A click sets Show
+  to Account and When to All time, opens the map on that page, sets a waypoint and pings the pin if the spot
+  is among the map's three marked ones. Opens on the profession gathered last; a pick holds until you gather
+  with another. Not on the full-screen map. Checks pass (60, one new), copied to Era and Forever. Not yet seen
+  in game; not committed. Node skill needs are Classic's, from memory: Forever may differ.

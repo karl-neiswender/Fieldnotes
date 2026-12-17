@@ -33,7 +33,7 @@ ICONS = [
     ("skinning", "skinning-white"), ("mining", "mining-white"), ("herbalism", "herbalism-white"),
     ("fishing", "fishing-white"), ("cloth", "cloth-white"), ("statistics", "stats-white"),
     ("gear", "gear-white"), ("play", "play-white"), ("pause", "pause-white"), ("stop", "stop-white"),
-    ("share", "share-white"), ("warning", "warning-white"), ("book", "book-white"),
+    ("warning", "warning-white"), ("book", "book-white"),
     ("book-open", "book-open-white"), ("treasure", "treasure-white"), ("coin", "money-white"),
     ("clock", "clock-white"),
 ]

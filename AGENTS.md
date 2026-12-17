@@ -21,10 +21,9 @@ module on the same event model. See [ROADMAP](ROADMAP.md) and
   Guard optional APIs. Do not infer Forever rules from Era.
 - One event shape for every profession: profession, mapID, x, y, time, source
   (npcID / node), items { itemID = count }, character key. Never store names or
-  realms in anything that can be shared.
-- Sharing is copy-paste only: an add-on cannot reach the internet or the clipboard.
-  Share strings and pre-filled links, the same pattern as Forever Goal Tracker's
-  Send feedback window.
+  realms in a record.
+- No sharing and no Community layer (Karl, 2026-12-17): Fieldnotes is a personal journal.
+  Old imports in a player's saved data are left alone and never read.
 - **In-game fonts only.** Every visible string uses the game's own fonts through its
   font objects (`GameFontNormal`, `GameFontHighlightSmall`, `NumberFontNormal` ...)
   or `STANDARD_TEXT_FONT`. Ship no font files. Mockup typefaces are stand-ins.

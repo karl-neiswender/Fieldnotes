@@ -150,6 +150,7 @@ function M.S()
     end
     if s.colors == "ember" then s.colors = "solar" end -- Solar took Ember's place (2026-11-03)
     if s.colors == "snowfall" then s.colors = "frost" end -- renamed 2026-11-08
+    if s.show ~= "me" then s.show = "account" end -- (a saved "community": sharing was removed 2026-12-17)
     if not SCHEMES[s.colors] then s.colors = DEFAULTS.colors end
     if type(s.strength) ~= "number" then s.strength = DEFAULTS.strength end
     s.strength = math.max(0.5, math.min(2.5, s.strength))
@@ -303,21 +304,12 @@ local function Records(mapID, show, days, prof)
     local me, out = FN.ViewChar(), {}
     for _, p in ipairs(M.PROFS) do
         if prof == "all" or prof == p.key then
-            -- Community: demo mode's sample layer and every imported share (Share.lua: skinning)
-            local lists
-            if show == "community" then
-                lists = p.key == "skinning" and FN.CommunityLists("skinning", mapID) or {}
-            else
-                lists = { view.events[p.key] and view.events[p.key][mapID] or {} }
-            end
-            for _, list in ipairs(lists) do
-                for _, str in ipairs(list) do
-                    local r = FN.Decode(str)
-                    if r and r.x and r.y and (show ~= "me" or r.char == me) and (not since or r.time >= since)
-                        and (p.key ~= "cloth" or next(r.items)) then
-                        r.prof = p.key
-                        out[#out + 1] = r
-                    end
+            for _, str in ipairs(view.events[p.key] and view.events[p.key][mapID] or {}) do
+                local r = FN.Decode(str)
+                if r and r.x and r.y and (show ~= "me" or r.char == me) and (not since or r.time >= since)
+                    and (p.key ~= "cloth" or next(r.items)) then
+                    r.prof = p.key
+                    out[#out + 1] = r
                 end
             end
         end
@@ -340,21 +332,19 @@ function M.Summary(show, days)
     summary, summaryKey = {}, key
     for _, p in ipairs(M.PROFS) do
         local n, loots, best, bestN, onMap, copper = 0, 0, nil, 0, 0, 0
-        if show ~= "community" or p.key == "skinning" then
-            for mapID, list in pairs(view.events[p.key] or {}) do
-                local here = 0
-                for _, str in ipairs(list) do
-                    local r = FN.Decode(str)
-                    if r and (show ~= "me" or r.char == me) and (not since or r.time >= since) then
-                        loots = loots + 1
-                        copper = copper + (r.items[FN.COIN] or 0)
-                        if p.key ~= "cloth" or next(r.items) then here = here + 1 end
-                    end
+        for mapID, list in pairs(view.events[p.key] or {}) do
+            local here = 0
+            for _, str in ipairs(list) do
+                local r = FN.Decode(str)
+                if r and (show ~= "me" or r.char == me) and (not since or r.time >= since) then
+                    loots = loots + 1
+                    copper = copper + (r.items[FN.COIN] or 0)
+                    if p.key ~= "cloth" or next(r.items) then here = here + 1 end
                 end
-                n = n + here
-                if mapID == cur then onMap = here end
-                if here > bestN then best, bestN = mapID, here end
             end
+            n = n + here
+            if mapID == cur then onMap = here end
+            if here > bestN then best, bestN = mapID, here end
         end
         local info = best and best ~= 0 and C_Map.GetMapInfo(best)
         -- here: the gathers on the map you are looking at (the dashboard's "41 here")
@@ -479,6 +469,36 @@ local function Peaks(g, max, cols)
         if #out >= PINS then break end
     end
     return out
+end
+
+-- The best spot among one zone's records, by the heat (each weighed by weigh), without drawing:
+-- where it is, how many gathers in its core, what they add up to, and what most of them are. The
+-- peak is the same one the map marks when every record weighs alike.
+function M.BestSpot(recs, weigh, prof, mapID)
+    if #recs == 0 then return nil end
+    local cols, rows = COLS, math.floor(COLS * 2 / 3 + 0.5) -- every zone map is 3:2
+    local _, passes = Auto(#recs)
+    local g, max = HeatGrid(recs, cols, rows, passes, weigh)
+    local core = 1.5 * math.sqrt(passes * 0.5)
+    local best
+    for _, peak in ipairs(Peaks(g, max, cols)) do
+        local hx, hy = (peak.c + 0.5) / cols, (peak.r + 0.5) / rows
+        local n, worth, who = 0, 0, {}
+        for _, r in ipairs(recs) do
+            if math.abs(r.x / 1000 - hx) < core / cols and math.abs(r.y / 1000 - hy) < core / rows then
+                n, worth = n + 1, worth + weigh(r)
+                if r.npc > 0 then who[r.npc] = (who[r.npc] or 0) + 1 end
+            end
+        end
+        if n > 0 and (not best or worth > best.worth) then
+            local info = C_Map.GetMapInfo(mapID)
+            local top = Top(who, 1)[1]
+            best = { map = mapID, x = hx, y = hy, count = n, worth = worth, place = info and info.name,
+                who = top and SourceName(prof, top), whoAll = top and who[top] == n,
+                coords = string.format("%d, %d", math.floor(hx * 100 + 0.5), math.floor(hy * 100 + 0.5)) }
+        end
+    end
+    return best
 end
 
 -- ------------------------------------------------------------
@@ -953,8 +973,7 @@ local function DrawContinent(s, mapID, zoneType, model)
     model.scale = "Badge size and color: " .. (s.prof == "money" and "coin looted"
         or (M.PROF[s.prof] and M.PROF[s.prof].units) or "gathers") .. " per zone. Click one to open it."
     if #rows == 0 then
-        model.message = s.show == "community" and "Nothing shared on this map yet."
-            or ("Nothing " .. ((M.PROF[s.prof] and M.PROF[s.prof].verb) or "gathered") .. " on this map yet.")
+        model.message = "Nothing " .. ((M.PROF[s.prof] and M.PROF[s.prof].verb) or "gathered") .. " on this map yet."
     end
     -- on the full-screen map the key goes in whichever bottom corner covers fewer badges
     local left, right = 0, 0
@@ -1056,7 +1075,7 @@ local function DrawDashboard(s, mapID, model)
     local recs = mapID and Records(mapID, s.show, s.when, "all") or {}
     model.skins = #recs
     if #recs == 0 then
-        model.message = s.show == "community" and "Nothing shared for this zone yet." or "Nothing gathered here yet."
+        model.message = "Nothing gathered here yet."
         return
     end
     -- the full-screen key: each profession's color and count on this map
@@ -1233,8 +1252,6 @@ local function Draw()
             model.message = "Nothing here matches that " .. model.p.material .. "."
         elseif s.when > 0 then
             model.message = string.format("Nothing %s here in the last %d days.", verb, s.when)
-        elseif s.show == "community" then
-            model.message = "Nothing shared for this zone yet."
         elseif s.show == "me" then
             model.message = "This character hasn't " .. verb .. " here yet." .. how
         else

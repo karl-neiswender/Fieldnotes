@@ -98,10 +98,6 @@ SlashCmdList.FIELDNOTES = function(msg)
         FN.ToggleTime()
     elseif msg == "debug" then
         FN.Map.Debug()
-    elseif msg == "share" then
-        FN.ShowShare()
-    elseif msg == "import" then
-        FN.ShowShare(true)
     elseif msg == "summary" then
         Summary()
     elseif msg == "tracker" then
@@ -127,8 +123,6 @@ SlashCmdList.FIELDNOTES = function(msg)
     else
         FN.Print("/fn  open or close your stats (in the map's side panel)")
         FN.Print("/fn time  how long you play, on every character")
-        FN.Print("/fn share  copy your notes as one line of text to paste anywhere")
-        FN.Print("/fn import  paste someone else's notes into your Community layer")
         FN.Print("/fn summary  the same numbers in chat")
         FN.Print("/fn tracker  turn the session tracker on or off")
         FN.Print("/fn chat  turn the chat line for each gather on or off")

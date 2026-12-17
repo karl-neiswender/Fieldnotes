@@ -339,7 +339,9 @@ local spotsListed = ns.Map.model.spots and #ns.Map.model.spots or 0
 FieldnotesDB.settings.map.dots = true
 local heatDots = Open("heat", "account")
 FieldnotesDB.settings.map.dots = false
-local pointsMe, pointsAll, pointsCommunity = Open("points", "me"), Open("points", "account"), Open("points", "community")
+local pointsMe, pointsAll = Open("points", "me"), Open("points", "account")
+Open("points", "community") -- saved before sharing was removed: reads as Account
+local oldShowOk = FieldnotesDB.settings.map.show == "account"
 WorldMapFrame.mapID = 947 -- a map with no notes
 local empty = Open("heat", "account")
 WorldMapFrame.mapID = 1426
@@ -712,7 +714,7 @@ ns.SessionEnd()
 print("map        layouts: maximized " .. tostring(toolbarLayout) .. ", small " .. tostring(dockLayout))
 local layouts = (toolbarLayout == "toolbar" and dockLayout == "dock" and sessionOn and not ns.SessionRunning()) and 1 or 0
 neutralOk = ns.Style.C.TITLE[3] > 0.7 and ns.Style.STYLE.rowSel.edge[3] > 0.7 and ns.Style.C.MONEY[3] < 0.4
-local mapResult = layouts .. "," .. continentBadges .. "," .. spot .. "," .. hides .. "," .. settingsOpen .. "," .. recent .. "," .. heat .. "," .. pointsMe .. "," .. pointsAll .. "," .. pointsCommunity .. "," .. empty .. "," .. off .. "," .. spotsListed .. "," .. heatDots
+local mapResult = layouts .. "," .. continentBadges .. "," .. spot .. "," .. hides .. "," .. settingsOpen .. "," .. recent .. "," .. heat .. "," .. pointsMe .. "," .. pointsAll .. "," .. (oldShowOk and 1 or 0) .. "," .. empty .. "," .. off .. "," .. spotsListed .. "," .. heatDots
 
 -- 7. the Stats page in the dock, on the demo: /fn opens it, the Stats tab closes it again
 WorldMapFrame:Show()
@@ -745,45 +747,16 @@ mapS.statsProf = "all"
 ns.MapUI.dock.stats.scripts.OnClick(ns.MapUI.dock.stats)
 statsPageOk = opened and not ns.StatsShown() and skinOnly >= 5 and allCount > 3000 and clothCard
 
--- 8. sharing in demo mode: a round trip, a cut-off paste, an import into the demo's Community
-local text, shSkins, shZones = ns.Share.Make(nil)
-local back = ns.Share.Read(text)
-local roundTrip = back ~= nil and back.skins == shSkins and back.zoneCount == shZones and back.demo
-local cutOff = ns.Share.Read(text:sub(1, #text - 6)) == nil
-local before = 0
-for _, l in ipairs(ns.CommunityLists("skinning", 1426)) do before = before + #l end
-local imported = ns.Share.Import(back)
-local after = 0
-for _, l in ipairs(ns.CommunityLists("skinning", 1426)) do after = after + #l end
-SlashCmdList.FIELDNOTES("share")
-local words = ns.shareUI.summary.text .. " | " .. ns.shareUI.fit.text.text
-SlashCmdList.FIELDNOTES("import")
-print("share      window: " .. words)
--- the window speaks in skins and zones, never "characters" (a WoW player reads that as alts)
-local demoShare = roundTrip and cutOff and imported and after > before
-  and words:find("skins", 1, true) and not words:lower():find("character", 1, true)
-
 -- every command, in demo mode
 commandErrors = {}
-for _, cmd in ipairs({ "", "", "stats", "time", "summary", "tracker", "tracker", "chat", "chat", "share", "import", "debug", "fake", "help" }) do
+for _, cmd in ipairs({ "", "", "stats", "time", "summary", "tracker", "tracker", "chat", "chat", "debug", "fake", "help" }) do
   local ok, err = pcall(SlashCmdList.FIELDNOTES, cmd)
   if not ok then commandErrors[#commandErrors + 1] = "/fn " .. cmd .. " (demo): " .. tostring(err) end
 end
 SlashCmdList.FIELDNOTES("demo off")
 local cleared = FieldnotesDB.demo == nil and not FieldnotesDB.settings.demo
 
--- 9. sharing for real: demo text and your own text are refused, someone else's is added
-local refusedDemo = not ns.Share.Import(back)
-local mine = ns.Share.Read((ns.Share.Make(nil)))
-local refusedOwn = mine ~= nil and not ns.Share.Import(mine)
-local theirs = ns.Share.Read((ns.Share.Make(nil)):gsub("^!FN1!%w%w%w%w%w%w!", "!FN1!Zzzzzz!"))
-local addedTheirs = theirs ~= nil and ns.Share.Import(theirs)
-local communityReal = 0
-for _, l in ipairs(ns.CommunityLists("skinning", 1434)) do communityReal = communityReal + #l end
-local realShare = (refusedDemo and refusedOwn and addedTheirs and communityReal == 1) and "ok"
-  or ("demo " .. tostring(refusedDemo) .. " own " .. tostring(refusedOwn) .. " theirs " .. tostring(addedTheirs) .. " n " .. communityReal)
-
--- 10. Time: an hour at the keys and a half hour AFK on one character, /played asked quietly
+-- 8. Time: an hour at the keys and a half hour AFK on one character, /played asked quietly
 do
   local P, TP = ns.Playtime, ns.TimePage
   UnitIsAFK = function() return false end
@@ -868,8 +841,103 @@ do
   store.days[20231101] = nil
 end
 
+-- 9. Next stop: one suggestion on Home, on a made-up store (your records are not touched)
+do
+  local keep = { ns.View, ns.ViewChar, ns.ProfessionSkill, C_Map.GetMapInfo, WorldMapFrame.SetMapID, TomTom }
+  local NAMES = { [1426] = "Dun Morogh", [1432] = "Loch Modan", [1434] = "Stranglethorn Vale", [1437] = "Wetlands", [1411] = "Durotar" }
+  C_Map.GetMapInfo = function(id) return NAMES[id] and { name = NAMES[id], mapType = 3 } end
+  function WorldMapFrame:SetMapID(id) self.mapID = id end
+  function UnitFactionGroup() return "Alliance" end
+  local store, skill
+  ns.View = function() return store end
+  ns.ViewChar = function() return 1 end
+  ns.ProfessionSkill = function(prof) local k = skill[prof]; if k then return k[1], k[2], k[3] or 0 end return 0 end
+  local function Fresh(mining, cap)
+    store = { chars = { "a", "b" }, creatures = {}, events = {},
+      nodes = { [1] = { name = "Copper Vein" }, [2] = { name = "Tin Vein" }, [3] = { name = "Iron Deposit" } } }
+    skill = { mining = { mining, cap } }
+  end
+  local function Put(prof, map, x, y, n, npc, item, char)
+    for i = 1, n do
+      ns.Add(prof, map, { x = x + i % 5, y = y + i % 4, time = clock, npc = npc, char = char or 1, skill = 0, items = { [item] = 1 } }, store)
+    end
+  end
+  local function Say() ns.NotifyData(); return ns.NextStop.Resolve(ns.NextStop.All().by.mining) end
+  local ok = {}
+  -- skill 68: tin beats more copper (green now) and far more iron (out of reach), even an alt's
+  Fresh(68, 150)
+  Put("mining", 1426, 300, 300, 40, 1, 2770)
+  Put("mining", 1432, 600, 400, 20, 2, 2771, 2)
+  Put("mining", 1434, 500, 500, 100, 3, 2772)
+  local e = Say()
+  ok.fit = e and e.kind == "spot" and e.spot.map == 1432 and e.title == "Loch Modan" and e.sub == "20 veins  ·  Tin Vein"
+    and math.abs(e.spot.x - 0.6) < 0.03 and math.abs(e.spot.y - 0.4) < 0.03
+  -- the card shows it, and a click opens that map and page, sets the waypoint and pings the pin
+  local way
+  TomTom = { AddWaypoint = function(_, m) way = m end }
+  local ms = FieldnotesDB.settings.map
+  ms.prof, ms.show, ms.when = "all", "me", 7
+  local card = ns.MapUI.dock.dash.next
+  card:Update()
+  ok.card = card.shown and card.go.title.text == "Loch Modan" and card.go.skill.text == "Mining 68 / 150"
+  local pinged
+  local ping = ns.Map.PingPin
+  ns.Map.PingPin = function(rank) pinged = rank; ping(rank) end
+  card.go.scripts.OnEnter(card.go)
+  card.go.scripts.OnClick(card.go)
+  ns.Map.PingPin = ping
+  ok.go = WorldMapFrame.mapID == 1432 and ms.prof == "mining" and ms.show == "account" and ms.when == 0 and way == 1432 and pinged == 1
+  -- at the cap: a trainer; a click does nothing
+  skill.mining = { 75, 75 }
+  e = Say()
+  WorldMapFrame.mapID = 1426
+  ns.NextStop.Go(e)
+  ok.cap = e.kind == "cap" and e.sub:find("Journeyman", 1, true) ~= nil and WorldMapFrame.mapID == 1426
+  -- at 300 the most gathers win, whatever they were
+  skill.mining = { 300, 300 }
+  e = Say()
+  ok.top = e.kind == "spot" and e.spot.map == 1434
+  -- only grey copper left: a zone you have been to for something else
+  Fresh(138, 150)
+  Put("mining", 1426, 300, 300, 40, 1, 2770)
+  Put("cloth", 1437, 500, 500, 3, 1, 2589)
+  e = Say()
+  ok.try = e and e.kind == "try" and e.map == 1437 and e.title == "Try Wetlands" and e.sub == "You haven't mined there yet"
+  -- an alt's spot in the other faction's home is left out; your own there is not
+  Fresh(10, 75)
+  Put("mining", 1411, 300, 300, 40, 1, 2770, 2)
+  local theirs = Say()
+  Put("mining", 1411, 300, 300, 1, 1, 2770, 1)
+  local mine = Say()
+  ok.faction = theirs == nil and mine and mine.spot.map == 1411
+  -- a second profession gives a choice, which holds until you gather with another
+  skill.herbalism = { 5, 75 }
+  clock = clock + 10
+  Put("herbalism", 1426, 700, 700, 5, 1, 2447)
+  clock = clock - 10
+  Say()
+  card:Update()
+  local opens = card.go.e.prof
+  card.picks[2].scripts.OnClick(card.picks[2])
+  ok.pick = opens == "herbalism" and card.go.e.prof == "mining" and card.picks[2].shown and card.picks[3].shown and not card.picks[1].shown
+  -- no notes, or no profession: hidden, and Home still draws
+  Fresh(1, 75)
+  Say()
+  ms.prof = "all"
+  ns.Map.Refresh()
+  ok.hidden = not card.shown
+  local bad = {}
+  for _, k in ipairs({ "fit", "card", "go", "cap", "top", "try", "faction", "pick", "hidden" }) do if not ok[k] then bad[#bad + 1] = k end end
+  nextStop = #bad == 0 and "ok" or table.concat(bad, ", ")
+  ns.View, ns.ViewChar, ns.ProfessionSkill, C_Map.GetMapInfo, WorldMapFrame.SetMapID, TomTom = unpack(keep, 1, 6)
+  UnitFactionGroup = nil
+  ms.prof = "skinning"
+  WorldMapFrame.mapID = 1426
+  ns.NotifyData()
+end
+
 -- every command again, with your own records
-for _, cmd in ipairs({ "", "", "stats", "time", "summary", "tracker", "tracker", "chat", "chat", "share", "import", "debug", "fake", "help" }) do
+for _, cmd in ipairs({ "", "", "stats", "time", "summary", "tracker", "tracker", "chat", "chat", "debug", "fake", "help" }) do
   local ok, err = pcall(SlashCmdList.FIELDNOTES, cmd)
   if not ok then commandErrors[#commandErrors + 1] = "/fn " .. cmd .. " (real): " .. tostring(err) end
 end
@@ -877,7 +945,7 @@ mapError = ns.Map.lastError -- a draw error is caught (and said in chat), so che
 
 local list = FieldnotesDB.events.skinning[1434]
 return #list, list[1], FieldnotesDB.creatures[682].name, FieldnotesDB.creatures[682].minLevel, table.concat(chat, "\n"),
-  refused, demoCount, faked, realAfter == realBefore, cleared, mapResult, stats, meSkins, trackerShown, demoShare, realShare, capAlert
+  refused, demoCount, faked, realAfter == realBefore, cleared, mapResult, stats, meSkins, trackerShown, capAlert
 """
 
 ok = True
@@ -901,14 +969,13 @@ def play(flavor, stubs, verbose):
     g = rt.globals()
     g.FILES = rt.table_from(FILES)
     g.SOURCES = rt.table_from(sources)
-    count, first, cname, clevel, chat, refused, demo_count, faked, real_kept, cleared, map_result, stats, me_skins, tracker, demo_share, real_share, cap_alert = rt.execute(PLAY)
+    count, first, cname, clevel, chat, refused, demo_count, faked, real_kept, cleared, map_result, stats, me_skins, tracker, cap_alert = rt.execute(PLAY)
     say = print if verbose else (lambda *_: None)
-    say("share      real: %s" % real_share)
     say("stats      tiles %s, Me %s" % (stats, me_skins))
-    layouts, continent, spot, hides, settings_open, recent, heat, p_me, p_all, p_comm, empty, off, spots_listed, heat_dots = [int(v) for v in map_result.split(",")]
+    layouts, continent, spot, hides, settings_open, recent, heat, p_me, p_all, old_show, empty, off, spots_listed, heat_dots = [int(v) for v in map_result.split(",")]
     say("map        continent badges %d" % continent)
     say("map        spotlight %d, hides %d, last 7 days %d, settings panel %s" % (spot, hides, recent, "open" if settings_open else "closed"))
-    say("map        heat %d, points me %d / account %d / community %d, empty map %d, off %d" % (heat, p_me, p_all, p_comm, empty, off))
+    say("map        heat %d, points me %d / account %d, empty map %d, off %d" % (heat, p_me, p_all, empty, off))
     say("demo       %d sample skins" % demo_count)
     checks = [
         ("one skin recorded, not four", count == 1),
@@ -938,7 +1005,8 @@ def play(flavor, stubs, verbose):
         ("map: heat squares drawn", heat > 20),
         ("map: hot spots are listed for the dock (1 to 3)", 1 <= spots_listed <= 3),
         ("map: Every skin lays dots over the heat", heat_dots > heat),
-        ("map: points grow from Me to Account to Community", 0 < p_me < p_all < p_comm),
+        ("map: points grow from Me to Account", 0 < p_me < p_all),
+        ("map: a saved Community choice reads as Account", old_show == 1),
         ("map: a map without notes draws nothing but the dimming", empty <= 1),
         ("map: switched off draws nothing", off == 0),
         ("map: the continent shows a badge for each zone with notes", continent == 6),
@@ -968,8 +1036,6 @@ def play(flavor, stubs, verbose):
         ("neutral look: chosen and headings are ivory, gold is money's", rt.globals().neutralOk is True),
         ("session: AFK pauses it, coming back resumes it, a pause by hand stays", rt.globals().trackerAfkOk is True),
         ("skill cap: one trainer alert, the tracker folds and opens", bool(cap_alert)),
-        ("share: demo text reads back whole, a cut-off paste is caught, import adds to Community", bool(demo_share)),
-        ("share: demo text and your own text are refused; someone else's joins Community", real_share == "ok"),
         ("stats page: /fn opens it in the dock, the Stats tab closes it; All counts every profession",
          rt.globals().statsPageOk is True),
         ("time: counts play, leaves AFK out unless asked, /played asked quietly, every range draws, the class key picks out a class",
@@ -978,6 +1044,9 @@ def play(flavor, stubs, verbose):
          rt.globals().mergeOk is True),
         ("characters: forgetting one takes their time off the page, never yours, records stay",
          rt.globals().forgetOk is True),
+        ("next stop: fits your skill, caps, other faction, choice, click and hiding (failed: %s)" % rt.globals().nextStop
+         if rt.globals().nextStop != "ok" else "next stop: fits your skill, caps, other faction, choice, click and hiding",
+         rt.globals().nextStop == "ok"),
         ("stats page fills its numbers", stats.split("|")[0].replace(",", "").isdigit() and stats.split("|")[1] != "-"),
         ("stats page: Me counts fewer skins than Account",
          0 < int(me_skins.replace(",", "")) < int(stats.split("|")[0].replace(",", ""))),

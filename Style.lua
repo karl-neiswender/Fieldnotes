@@ -413,7 +413,7 @@ function St.Movable(frame, key)
     frame:SetClampedToScreen(true)
     frame:EnableMouse(true)
     -- windows on the same layer come to the front when opened or clicked, whole, so two of them
-    -- (stats and share) never weave their pieces through each other
+    -- (the session window and the rest) never weave their pieces through each other
     frame:SetToplevel(true)
     frame:HookScript("OnShow", function(self)
         self:Raise()

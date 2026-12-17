@@ -195,6 +195,7 @@ function FN.SessionRecap() return recap end
 -- the rank a trainer teaches next, by the cap you are at (Classic's ranks, the same for every
 -- gathering profession)
 local NEXT_RANK = { [75] = "Journeyman", [150] = "Expert", [225] = "Artisan" }
+FN.NEXT_RANK = NEXT_RANK
 local TOP_CAP = 300
 local ORANGE = { 1.00, 0.55, 0.15 }
 local SKILLED = { "skinning", "mining", "herbalism", "fishing" }

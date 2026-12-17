@@ -172,7 +172,6 @@ local function Collect(pick, show, days)
         d.grid[dw] = {}
         for h = 0, 23 do d.grid[dw][h] = 0 end
     end
-    if show == "community" then show = "account" end
     for _, p in ipairs(M.PROFS) do
         if pick == "all" or pick == p.key then
             for mapID, list in pairs(view.events[p.key] or {}) do

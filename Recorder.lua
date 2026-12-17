@@ -194,6 +194,7 @@ local function SkinSkill(level)
     if level <= 20 then return (level - 10) * 10 end
     return level * 5
 end
+FN.SkinSkill = SkinSkill
 
 -- the skill a zone asks of a profession: lowest and highest (the same for Fishing), or nil
 function FN.ZoneSkill(prof, mapID)

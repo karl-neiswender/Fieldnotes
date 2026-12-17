@@ -20,9 +20,11 @@ where you stood, then draws it all on your world map, so your best grounds are e
   gold always means money.
 - **Home dashboard:** every category in one place, with counts, best zones and skill. On the map,
   every gather is a dot in its category's color; hover one to light its dots.
+- **Next stop:** a card on Home that picks the spot from your own notes that suits your skill best right
+  now. One click opens its map.
 - **Cloth drop rates:** every humanoid you loot is counted, cloth or not, so you know how often each
   area really drops cloth.
-- **Me, Account or Community:** your character, all your characters, or notes shared by other players.
+- **Me or Account:** this character, or all your characters together.
 - **Continent and world maps** show a badge on every zone you have notes for.
 - **Session window:** one clock for everything you gather, with counts, per hour, skill gained, money
   looted and a heads-up when you need a trainer. Going AFK pauses it, and coming back resumes it. End
@@ -30,8 +32,6 @@ where you stood, then draws it all on your world map, so your best grounds are e
   it open upward.
 - **Stats:** charts of your gathering by category, zone, day and hour, your top loot, and each
   category's own details.
-- **Share your notes:** one line of text for a zone or everything, to paste in Discord or a friend's
-  Import box. No character names, realms or times of day are ever shared.
 
 ## Getting started
 
@@ -40,7 +40,6 @@ corner; on Warcraft Forever, click the Fieldnotes tab on the map's edge. The pan
 map. Then go gathering: your notes start with your first skin, vein, herb, catch or loot.
 
 - `/fn` opens your stats
-- `/fn share` and `/fn import` share notes
 - `/fn tracker` turns the session window on or off
 - `/fn chat` turns the chat line for each gather on or off
 

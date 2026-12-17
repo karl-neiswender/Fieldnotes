@@ -2,11 +2,18 @@
 
 ## Unreleased
 
+- **Next stop,** a card at the top of Home: the spot from your own notes that suits your skill right
+  now, by how likely each vein, herb or skin is to raise it. Click it to open that map, see the spot
+  pulse, and set a waypoint where your game or TomTom allows one. The small icons switch profession.
+  At a skill cap it sends you to a trainer, and when you have outgrown your spots it names a zone you
+  have been to that fits.
 - **Each character shows once on the Time page.** On Forever the game sometimes leaves the realm
   out at log in, which filed a character a second time. Those copies fold back into the real
   character, with every record and minute played.
 - **Forget a character**: right-click their row on the Time page. Their play time leaves the page,
   what they gathered stays on the map, and logging in on them brings them back.
+- **Sharing is gone.** Fieldnotes is your own journal, so the Share window, the Community choice,
+  /fn share and /fn import have been removed. Your own notes are not affected.
 
 ## 0.12.0
 

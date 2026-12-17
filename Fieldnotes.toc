@@ -18,8 +18,8 @@ Playtime.lua
 Stats.lua
 Demo.lua
 Map.lua
+NextStop.lua
 MapUI.lua
 StatsPage.lua
 TimePage.lua
-Share.lua
 Shots.lua
