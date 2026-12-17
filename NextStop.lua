@@ -7,7 +7,8 @@ local ADDON, FN = ...
 --   Each gather counts by how likely it is to raise your skill today: 1 while orange, 0.75 yellow,
 --   0.25 green, nothing once grey or out of reach. The spot with the most wins. At 300, every
 --   gather you can reach counts 1, so it is simply your busiest spot.
---   At a rank's cap: see a trainer. Nothing suits you: a zone that does, if you have notes of any
+--   From 25 points before a rank's cap, a line under the spot names the nearest trainer for this
+--   character (Trainers.lua); at the cap the card is the trainer. Nothing suits you: a zone that does, if you have notes of any
 --   kind there. Never the other faction's home zones, unless this character has gathered there.
 --   Nothing to say: the card stays hidden.
 
@@ -103,7 +104,14 @@ local function Suggest(prof, been)
     rank = rank or 0
     if rank <= 0 then return nil, 0 end
     local have = rank + (bonus or 0)
-    local e = { prof = prof, rank = rank, cap = cap }
+    local e = { prof = prof, rank = rank, cap = cap, due = FN.Trainers.Ready(prof, rank, cap) }
+    -- the card as a trainer (Resolve says who and where, from where you stand)
+    local function Train()
+        e.kind = "cap"
+        e.title = "Learn " .. (FN.NEXT_RANK[cap] or "the next rank")
+        e.sub = "Visit a trainer to keep climbing"
+        return e
+    end
     local me, last = FN.ViewChar(), 0
     local zones, noted = {}, {}
     for mapID, list in pairs(FN.View().events[prof] or {}) do
@@ -127,11 +135,7 @@ local function Suggest(prof, been)
     end
 
     if cap and cap > 0 and cap < TOP and rank >= cap then
-        e.kind = "cap"
-        e.title = "Visit a trainer"
-        local nextRank = FN.NEXT_RANK and FN.NEXT_RANK[cap]
-        e.sub = nextRank and ("Learn " .. nextRank .. " to keep climbing") or "Learn the next rank to keep climbing"
-        return e, last
+        return Train(), last
     end
 
     table.sort(zones, function(a, b)
@@ -160,7 +164,7 @@ local function Suggest(prof, been)
             try = { map = mapID, off = off, n = z.n, lo = lo, hi = hi }
         end
     end
-    if not try then return nil, last end
+    if not try then return e.due and Train() or nil, last end
     e.kind, e.map, e.title = "try", try.map, "Try " .. ZoneName(try.map)
     e.sub = not noted[try.map] and ("You haven't " .. M.PROF[prof].verb .. " there yet")
         or (try.lo == try.hi and ("Skill " .. try.hi .. " there") or ("Skill " .. try.lo .. " to " .. try.hi .. " there"))
@@ -168,7 +172,12 @@ local function Suggest(prof, been)
 end
 
 -- the spot itself: the heat of the best few zones. Costly, so only for the profession on the card.
+-- The trainer is looked up every time: the nearest changes as you travel.
 local function Resolve(e)
+    if e and e.due then
+        e.train = FN.Trainers.Nearest(e.prof, e.cap)
+        if e.kind == "cap" and e.train then e.sub = e.train.place .. "  ·  " .. e.train.name end
+    end
     local zones = e and e.zones
     if not zones then return e end
     e.zones = nil
@@ -215,10 +224,27 @@ function NS.All()
     return out
 end
 
+local function SayWaypoint(sp)
+    local by, title = M.Waypoint(sp)
+    if by then FN.Print("Waypoint set: " .. title .. (by == "TomTom" and " (TomTom)" or "")) end
+end
+
+-- a click on the trainer: their map, where they are marked (Map.lua), and a waypoint. Home stays
+-- open, so the card is still there.
+function NS.GoTrainer(e)
+    local at = e and e.train
+    if not at then return end
+    FN.MapUI.SetOn(true)
+    WorldMapFrame:SetMapID(at.map)
+    M.Refresh()
+    SayWaypoint({ map = at.map, x = at.x, y = at.y, coords = at.coords, place = at.name .. ", " .. at.place })
+end
+
 -- a click: the zone's map on that profession's page, the hot spot pulsing, and a waypoint where one
 -- can be set
 function NS.Go(e)
-    if not e or e.kind == "cap" then return end
+    if not e then return end
+    if e.kind == "cap" then return NS.GoTrainer(e) end
     local s = M.S()
     s.show, s.when = "account", 0 -- what the suggestion was made from, so its spot is on the map
     FN.MapUI.SetOn(true)
@@ -226,8 +252,7 @@ function NS.Go(e)
     FN.MapUI.GoTo(e.prof)
     M.Refresh()
     if not e.spot then return end
-    local by, title = M.Waypoint(e.spot)
-    if by then FN.Print("Waypoint set: " .. title .. (by == "TomTom" and " (TomTom)" or "")) end
+    SayWaypoint(e.spot)
     -- once the map has drawn: the pin on (or right beside) the spot
     C_Timer.After(0.35, function()
         local m = M.model
@@ -245,10 +270,26 @@ end
 -- The card
 -- ------------------------------------------------------------
 local HEAD, BODY, GAP = 22, 58, 12
-NS.HEIGHT = HEAD + BODY + GAP -- the room it takes on Home, with the gap under it
+local LINE = 24 -- the trainer's line under the card
 local ORANGE = { 0.95, 0.60, 0.22 } -- the dashboard's capped orange
 
 local function Step(c, k, floor) return { floor + c[1] * k, floor + c[2] * k, floor + c[3] * k } end
+
+local function TrainerTip(owner, e)
+    local at = e.train
+    if not at then return end
+    local label = M.PROF[e.prof].label
+    GameTooltip:SetOwner(owner, "ANCHOR_BOTTOM")
+    GameTooltip:SetText(at.name, C.TITLE[1], C.TITLE[2], C.TITLE[3])
+    GameTooltip:AddLine(at.how == "book" and "Sells the book Expert Fishing."
+        or at.how == "quest" and "Gives the quest for Artisan Fishing."
+        or ("The nearest " .. label .. " trainer for this character."), 1, 1, 1, true)
+    local note = FN.Trainers.LevelNote(e.prof, e.cap)
+    if note then GameTooltip:AddLine(note, ORANGE[1], ORANGE[2], ORANGE[3], true) end
+    GameTooltip:AddLine(at.place .. " " .. at.coords .. "  ·  " .. (M.CanWaypoint(at.map) and "click to set a waypoint"
+        or "click to see it on the map"), C.SUBTEXT[1], C.SUBTEXT[2], C.SUBTEXT[3])
+    GameTooltip:Show()
+end
 
 function NS.Card(parent, width)
     local f = CreateFrame("Frame", nil, parent)
@@ -327,13 +368,14 @@ function NS.Card(parent, width)
         if not e then return end
         local cap = e.kind == "cap"
         local c = cap and ORANGE or M.PROF[e.prof].color
-        local lit = self.hover and not cap
+        local goes = not cap or e.train ~= nil
+        local lit = self.hover and goes
         self:SetEtch({ top = St.STYLE.row.top, bottom = St.STYLE.row.bottom,
             edge = lit and { c[1], c[2], c[3], 1 } or Step(c, 0.45, 0.14) })
         self.wash:SetVertexColor(c[1], c[2], c[3], lit and 0.30 or 0.20)
         self.icon:SetTexture(St.Icon(cap and "warning-white" or (e.prof .. "-white")))
         self.icon:SetVertexColor(c[1], c[2], c[3])
-        self.chev:SetShown(not cap)
+        self.chev:SetShown(goes)
         local cc = lit and c or C.INK2
         self.chev:SetVertexColor(cc[1], cc[2], cc[3])
     end
@@ -345,7 +387,8 @@ function NS.Card(parent, width)
         self.hover = true
         self:Paint()
         local e = self.e
-        if not e or e.kind == "cap" then return end
+        if not e then return end
+        if e.kind == "cap" then return TrainerTip(self, e) end
         local label = M.PROF[e.prof].label
         GameTooltip:SetOwner(self, "ANCHOR_BOTTOM")
         GameTooltip:SetText(e.title, C.TITLE[1], C.TITLE[2], C.TITLE[3])
@@ -367,7 +410,47 @@ function NS.Card(parent, width)
         GameTooltip:Hide()
     end)
 
-    -- returns whether there is anything to show. It opens on the profession you gathered last; a
+    -- near the cap: the trainer, in one line under your spot
+    local line = St.Frame("Button", f)
+    f.line = line
+    line:SetPoint("TOPLEFT", go, "BOTTOMLEFT", 0, -4)
+    line:SetSize(width, LINE)
+    St.Etch(line, St.STYLE.row, 8)
+    line.icon = line:CreateTexture(nil, "ARTWORK")
+    line.icon:SetTexture(St.Icon("warning-white"))
+    line.icon:SetSize(12, 12)
+    line.icon:SetPoint("LEFT", 10, 0)
+    line.icon:SetVertexColor(ORANGE[1], ORANGE[2], ORANGE[3])
+    line.text = St.Text(line, 10, ORANGE)
+    line.text:SetPoint("LEFT", 29, 0)
+    line.text:SetWidth(width - 29 - 26)
+    line.text:SetWordWrap(false)
+    line.chev = line:CreateTexture(nil, "OVERLAY")
+    line.chev:SetTexture(St.Icon("chevron-white"))
+    line.chev:SetSize(10, 10)
+    line.chev:SetRotation(math.pi / 2)
+    line.chev:SetPoint("RIGHT", -10, 0)
+    function line:Paint(hover)
+        self:SetEtch({ top = St.STYLE.row.top, bottom = St.STYLE.row.bottom,
+            edge = hover and { ORANGE[1], ORANGE[2], ORANGE[3], 1 } or Step(ORANGE, 0.35, 0.10) })
+        local c = hover and ORANGE or C.INK2
+        self.chev:SetVertexColor(c[1], c[2], c[3])
+    end
+    line:SetScript("OnClick", function()
+        GameTooltip:Hide()
+        NS.GoTrainer(go.e)
+    end)
+    line:SetScript("OnEnter", function(self)
+        self:Paint(true)
+        TrainerTip(self, go.e)
+    end)
+    line:SetScript("OnLeave", function(self)
+        self:Paint()
+        GameTooltip:Hide()
+    end)
+    line:Paint()
+
+    -- returns the room it takes on Home, with the gap under it; nil with nothing to show. It opens on the profession you gathered last; a
     -- choice of yours holds until you gather with another one.
     function f:Update()
         local all = NS.All()
@@ -375,7 +458,7 @@ function NS.Card(parent, width)
         local e = Resolve((pick and all.by[pick]) or all.by[all.last or ""] or all.list[1])
         self:SetShown(e ~= nil)
         go.e = e
-        if not e then return false end
+        if not e then return nil end
         -- the icons sit at the right, in tab order; one profession alone needs no choice
         local x = 0
         for i = #self.picks, 1, -1 do
@@ -394,7 +477,14 @@ function NS.Card(parent, width)
         go.sub:SetText(e.sub)
         go.skill:SetText(M.PROF[e.prof].label .. " " .. e.rank .. (e.cap and e.cap > 0 and (" / " .. e.cap) or ""))
         go:Paint()
-        return true
+        local near = e.kind ~= "cap" and e.train ~= nil
+        line:SetShown(near)
+        if near then
+            line.text:SetText("Learn " .. (FN.NEXT_RANK[e.cap] or "the next rank") .. "  |cffbdbdbd·  " .. e.train.place .. "|r")
+        end
+        local h = HEAD + BODY + (near and (4 + LINE) or 0)
+        self:SetHeight(h)
+        return h + GAP
     end
     return f
 end

@@ -14,6 +14,7 @@ Core.lua
 Style.lua
 Recorder.lua
 Session.lua
+Trainers.lua
 Playtime.lua
 Stats.lua
 Demo.lua

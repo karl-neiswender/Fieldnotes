@@ -887,12 +887,12 @@ do
   card.go.scripts.OnClick(card.go)
   ns.Map.PingPin = ping
   ok.go = WorldMapFrame.mapID == 1432 and ms.prof == "mining" and ms.show == "account" and ms.when == 0 and way == 1432 and pinged == 1
-  -- at the cap: a trainer; a click does nothing
+  -- at the cap: a trainer; a click opens the nearest one's map
   skill.mining = { 75, 75 }
   e = Say()
   WorldMapFrame.mapID = 1426
   ns.NextStop.Go(e)
-  ok.cap = e.kind == "cap" and e.sub:find("Journeyman", 1, true) ~= nil and WorldMapFrame.mapID == 1426
+  ok.cap = e.kind == "cap" and e.title == "Learn Journeyman" and WorldMapFrame.mapID == e.train.map and e.train.map ~= 1434
   -- at 300 the most gathers win, whatever they were
   skill.mining = { 300, 300 }
   e = Say()
@@ -920,6 +920,71 @@ do
   local opens = card.go.e.prof
   card.picks[2].scripts.OnClick(card.picks[2])
   ok.pick = opens == "herbalism" and card.go.e.prof == "mining" and card.picks[2].shown and card.picks[3].shown and not card.picks[1].shown
+  -- trainers: a flat world where each continent's zones sit in a row
+  do
+    local POS = { [1426] = { 0, 0 }, [1453] = { 0, 10 }, [1455] = { 0, 2 }, [1432] = { 0, 4 }, [1431] = { 0, 14 }, [1434] = { 0, 20 },
+      [1439] = { 1, 4 }, [1454] = { 1, 0 }, [1411] = { 1, 1 }, [1445] = { 1, 9 }, [1446] = { 1, 12 } }
+    for id in pairs(POS) do NAMES[id] = NAMES[id] or ("Zone " .. id) end
+    local V = function(x, y) return { GetXY = function() return x, y end } end
+    CreateVector2D = V
+    C_Map.GetWorldPosFromMapPos = function(id, v)
+      local z = POS[id]
+      if not z then return nil end
+      local x, y = v:GetXY()
+      return z[1], V(z[2] + x, y)
+    end
+    local bestMap, level, oldLevel, side, oldErr = C_Map.GetBestMapForUnit, 12, UnitLevel, "Alliance", UIErrorsFrame
+    local at = 1426
+    C_Map.GetBestMapForUnit = function() return at end
+    UnitLevel = function(u) return u == "player" and level or oldLevel(u) end
+    UnitFactionGroup = function() return side end
+    local N = function(prof, cap) local t = ns.Trainers.Nearest(prof, cap); return t and t.map end
+    local R = ns.Trainers.Ready
+    ok.ready = R("mining", 50, 75) and not R("mining", 49, 75) and R("mining", 125, 150) and R("fishing", 125, 150)
+      and not R("fishing", 224, 225) and R("fishing", 225, 225) and not R("mining", 300, 300) and not R("mining", 0, 75)
+    ok.near = N("mining", 75) == 1426
+    at = 1431 -- Duskwood's own trainer, unless you are far too low for it: then back to the city
+    level = 20
+    local dusk = N("mining", 150)
+    level = 5
+    ok.level = dusk == 1431 and N("mining", 75) == 1453
+    level, at = 40, 1439 -- over the sea
+    ok.land = N("mining", 150) == 1439 and N("skinning", 150) == 1453
+    side, at = "Horde", 1411
+    ok.side = N("mining", 75) == 1411 and N("herbalism", 75) == 1411
+    ok.fish = N("fishing", 150) == 1434 and N("fishing", 225) == 1445 and N("fishing", 75) == 1411
+      and ns.Trainers.Line("fishing", 150):find("buy the book", 1, true) ~= nil
+    -- the line under a spot, its click, and the marker on the map
+    side, at = "Alliance", 1426
+    Fresh(68, 75)
+    Put("mining", 1426, 300, 300, 20, 1, 2770)
+    Say()
+    ms.prof = "all"
+    WorldMapFrame.mapID = 1434
+    local room = card:Update()
+    ok.line = card.line.shown and card.go.e.kind == "spot" and card.line.text.text:find("Learn Journeyman", 1, true) ~= nil and room == 120
+    card.line.scripts.OnEnter(card.line)
+    card.line.scripts.OnClick(card.line)
+    ok.mark = WorldMapFrame.mapID == 1426 and ms.prof == "all" and #ns.Map.teachers > 0 and ns.Map.teachers[1].shown and way == 1426
+    skill.mining = { 40, 75 }
+    Say()
+    ok.unmark = card:Update() == 92 and not card.line.shown and not ns.Map.teachers[1].shown
+    -- chat: once when it can be learned, once at the cap, and again for another character
+    local function Said(text) local n, from = 0, #chat; Fire("SKILL_LINES_CHANGED"); Fire("SKILL_LINES_CHANGED")
+      for i = from + 1, #chat do if chat[i]:find(text, 1, true) then n = n + 1 end end return n end
+    local me, alerted = ns.charIndex, ns.db.settings.capAlerted
+    ns.db.settings.capAlerted = {}
+    skill.mining = { 50, 75 }
+    local a = Said("you can train the next rank now. Nearest trainer to learn Journeyman: ")
+    skill.mining = { 75, 75 }
+    local b = Said("at your rank's cap. Nearest trainer")
+    ns.charIndex = 99
+    local c = Said("at your rank's cap. Nearest trainer")
+    ns.charIndex, ns.db.settings.capAlerted = me, alerted
+    ok.said = a == 1 and b == 1 and c == 1
+    C_Map.GetBestMapForUnit, UnitLevel = bestMap, oldLevel
+    C_Map.GetWorldPosFromMapPos, CreateVector2D = nil, nil
+  end
   -- no notes, or no profession: hidden, and Home still draws
   Fresh(1, 75)
   Say()
@@ -927,7 +992,8 @@ do
   ns.Map.Refresh()
   ok.hidden = not card.shown
   local bad = {}
-  for _, k in ipairs({ "fit", "card", "go", "cap", "top", "try", "faction", "pick", "hidden" }) do if not ok[k] then bad[#bad + 1] = k end end
+  for _, k in ipairs({ "fit", "card", "go", "cap", "top", "try", "faction", "pick", "hidden",
+    "ready", "near", "level", "land", "side", "fish", "line", "mark", "unmark", "said" }) do if not ok[k] then bad[#bad + 1] = k end end
   nextStop = #bad == 0 and "ok" or table.concat(bad, ", ")
   ns.View, ns.ViewChar, ns.ProfessionSkill, C_Map.GetMapInfo, WorldMapFrame.SetMapID, TomTom = unpack(keep, 1, 6)
   UnitFactionGroup = nil
@@ -1044,8 +1110,8 @@ def play(flavor, stubs, verbose):
          rt.globals().mergeOk is True),
         ("characters: forgetting one takes their time off the page, never yours, records stay",
          rt.globals().forgetOk is True),
-        ("next stop: fits your skill, caps, other faction, choice, click and hiding (failed: %s)" % rt.globals().nextStop
-         if rt.globals().nextStop != "ok" else "next stop: fits your skill, caps, other faction, choice, click and hiding",
+        ("next stop: fits your skill, caps, other faction, choice, click, hiding and trainers (failed: %s)" % rt.globals().nextStop
+         if rt.globals().nextStop != "ok" else "next stop: fits your skill, caps, other faction, choice, click, hiding and trainers",
          rt.globals().nextStop == "ok"),
         ("stats page fills its numbers", stats.split("|")[0].replace(",", "").isdigit() and stats.split("|")[1] != "-"),
         ("stats page: Me counts fewer skins than Account",

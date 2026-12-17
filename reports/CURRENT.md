@@ -677,3 +677,11 @@
   is among the map's three marked ones. Opens on the profession gathered last; a pick holds until you gather
   with another. Not on the full-screen map. Checks pass (60, one new), copied to Era and Forever. Not yet seen
   in game; not committed. Node skill needs are Classic's, from memory: Forever may differ.
+- Where to train next (2026-12-17, Karl picked A of design/trainers-2026-12-17): Trainers.lua (84 trainers for
+  the four gathering skills, both sides, positions from Questie's data). Ready 25 points before a cap (Fishing
+  Artisan: at 225). Nearest = straight line on your continent; zones more than 3 levels above you last; across
+  the sea or with no position, Stormwind or Orgrimmar. Home: an orange line under the Next stop card, the card
+  itself at the cap; a click opens the map, marks the trainer and sets a waypoint. Trainers are marked on any
+  zone map while a rank is ready. Chat alerts name the trainer and are now once per character (a character
+  already capped hears it once more). Checks pass (60). Copied to Era and Forever. Not seen in game, not committed.
+  To check in game: whether Forever's trainers outside the starting areas teach Artisan, and the levels asked.

@@ -22,6 +22,8 @@ where you stood, then draws it all on your world map, so your best grounds are e
   every gather is a dot in its category's color; hover one to light its dots.
 - **Next stop:** a card on Home that picks the spot from your own notes that suits your skill best right
   now. One click opens its map.
+- **Where to train:** near a skill cap, the nearest trainer for the character you are playing, Alliance or Horde,
+  marked on the map.
 - **Cloth drop rates:** every humanoid you loot is counted, cloth or not, so you know how often each
   area really drops cloth.
 - **Me or Account:** this character, or all your characters together.

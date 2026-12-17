@@ -1166,6 +1166,50 @@ local HOW = {
     money = "Loot coin here and each one shows on this map, with how much.",
 }
 
+-- trainers on this map, while a profession of yours can learn its next rank: its icon on a dark
+-- disc with an orange ring, and the name under it
+local teachers = {}
+local function DrawTrainers(mapID, prof)
+    HidePool(teachers)
+    if not (FN.Trainers and mapID) then return end
+    local k = PinScale()
+    for i, t in ipairs(FN.Trainers.OnMap(mapID, prof)) do
+        local p = teachers[i]
+        if not p then
+            p = CreateFrame("Frame", nil, overlay)
+            p:EnableMouse(false)
+            p:SetFrameLevel(overlay:GetFrameLevel() + 12)
+            p.rim = p:CreateTexture(nil, "BACKGROUND")
+            p.rim:SetTexture(CIRCLE)
+            p.rim:SetAllPoints()
+            p.rim:SetVertexColor(0.95, 0.60, 0.22, 1)
+            p.disc = p:CreateTexture(nil, "BORDER")
+            p.disc:SetTexture(CIRCLE)
+            p.disc:SetPoint("CENTER")
+            p.disc:SetVertexColor(0.07, 0.06, 0.05, 1)
+            p.icon = p:CreateTexture(nil, "ARTWORK")
+            p.icon:SetPoint("CENTER")
+            p.name = St.Title(p, 11)
+            p.name:SetTextColor(1, 1, 1)
+            teachers[i] = p
+        end
+        p:SetSize(24 * k, 24 * k)
+        p.disc:SetSize(20 * k, 20 * k)
+        p.icon:SetSize(13 * k, 13 * k)
+        p.icon:SetTexture(St.Icon(t.prof .. "-white"))
+        local c = M.PROF[t.prof].color
+        p.icon:SetVertexColor(c[1], c[2], c[3])
+        p.name:SetFont(STANDARD_TEXT_FONT, 11 * k, "OUTLINE")
+        p.name:ClearAllPoints()
+        p.name:SetPoint("TOP", p, "BOTTOM", 0, -2 * k)
+        p.name:SetText(t.at.name)
+        p:ClearAllPoints()
+        p:SetPoint("CENTER", overlay, "TOPLEFT", t.at.x * overlay:GetWidth(), -t.at.y * overlay:GetHeight())
+        p:Show()
+    end
+end
+M.teachers = teachers
+
 local function Draw()
     local s = S()
     Layer()
@@ -1176,6 +1220,7 @@ local function Draw()
     HidePool(pins)
     HidePool(shades)
     HidePool(badges)
+    HidePool(teachers)
     ui.badgeCount = 0
     RAMP = SCHEMES[s.colors]
 
@@ -1214,6 +1259,8 @@ local function Draw()
         if FN.MapUI then FN.MapUI.Render(model) end
         return
     end
+
+    DrawTrainers(mapID, s.prof)
 
     if s.prof == "all" then
         DrawDashboard(s, mapID, model)

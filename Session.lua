@@ -224,23 +224,33 @@ local function TrainerLine(prof, cap)
         or ("Visit a " .. who .. " trainer to learn the next rank.")
 end
 
--- once per profession and cap: a line in chat, the words across the screen and a sound
--- (skinning's caps keep their old keys, 75 and so on, so an alert already given stays given)
+-- once per character, profession and cap: at the cap, a line in chat, the words across the screen
+-- and a sound; when the next rank can first be learned (25 before it), only the line in chat
 local function AlertIfCapped()
+    if not FN.charIndex then return end -- before log in there is no character to say it to
     FN.db.settings.capAlerted = FN.db.settings.capAlerted or {}
     for _, prof in ipairs(SKILLED) do
         local rank, cap = Skill(prof)
         if Capped(rank, cap) then
-            local key = prof == "skinning" and cap or (prof .. cap)
+            local key = FN.charIndex .. ":" .. prof .. cap
             if not FN.db.settings.capAlerted[key] then
                 FN.db.settings.capAlerted[key] = true
                 local line = string.format("%s %d / %d: you're at your rank's cap. %s", ProfInfo(prof).label, rank, cap,
-                    TrainerLine(prof, cap))
+                    FN.Trainers.Line(prof, cap) or TrainerLine(prof, cap))
                 FN.Print(line)
                 if UIErrorsFrame and UIErrorsFrame.AddMessage then
-                    UIErrorsFrame:AddMessage(line, ORANGE[1], ORANGE[2], ORANGE[3])
+                    local at = FN.Trainers.Nearest(prof, cap)
+                    UIErrorsFrame:AddMessage(at and string.format("%s is capped at %d. Learn %s in %s.", ProfInfo(prof).label,
+                        cap, NEXT_RANK[cap] or "the next rank", at.place) or line, ORANGE[1], ORANGE[2], ORANGE[3])
                 end
                 if PlaySound and SOUNDKIT and SOUNDKIT.RAID_WARNING then pcall(PlaySound, SOUNDKIT.RAID_WARNING) end
+            end
+        elseif FN.Trainers.Ready(prof, rank, cap) then
+            local key = FN.charIndex .. ":near:" .. prof .. cap
+            if not FN.db.settings.capAlerted[key] then
+                FN.db.settings.capAlerted[key] = true
+                FN.Print(string.format("%s %d / %d: you can train the next rank now. %s", ProfInfo(prof).label, rank, cap,
+                    FN.Trainers.Line(prof, cap) or TrainerLine(prof, cap)))
             end
         end
     end

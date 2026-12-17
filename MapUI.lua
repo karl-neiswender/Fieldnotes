@@ -1990,7 +1990,8 @@ Dashboard = function(parent)
     function holder:Update()
         local s = M.S()
         -- the rest of the page moves up when Next stop has nothing to say
-        local y = d.next:Update() and (-4 - FN.NextStop.HEIGHT) or (FIRST_Y + SCROLL_TOP)
+        local room = d.next:Update()
+        local y = room and (-4 - room) or (FIRST_Y + SCROLL_TOP)
         d.show:ClearAllPoints()
         d.show:SetPoint("TOPLEFT", PAD, y)
         y = y - CTRL_H - 16

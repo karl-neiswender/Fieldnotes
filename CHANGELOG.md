@@ -5,8 +5,13 @@
 - **Next stop,** a card at the top of Home: the spot from your own notes that suits your skill right
   now, by how likely each vein, herb or skin is to raise it. Click it to open that map, see the spot
   pulse, and set a waypoint where your game or TomTom allows one. The small icons switch profession.
-  At a skill cap it sends you to a trainer, and when you have outgrown your spots it names a zone you
+  When you have outgrown your spots it names a zone you
   have been to that fits.
+- **Where to train next.** From 25 points before a skill cap, Home names the nearest trainer for the
+  character you are playing: their professions, their side, where they stand and their level. One click
+  opens that map with the trainer marked, and sets a waypoint where your game or TomTom allows one. At the
+  cap the trainer takes over the Next stop card. Chat says it once too. Fishing's last two ranks point to
+  the book in Booty Bay and Nat Pagle's quest.
 - **Each character shows once on the Time page.** On Forever the game sometimes leaves the realm
   out at log in, which filed a character a second time. Those copies fold back into the real
   character, with every record and minute played.
